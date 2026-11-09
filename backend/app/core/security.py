@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import hmac
 import secrets
+from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -14,19 +17,40 @@ from argon2.exceptions import VerifyMismatchError
 
 from app.core.config import get_settings
 
+# Per process: 4 workers x 2 hashes x 64 MiB = about 512 MiB Argon2 memory.
+# Acquire inside the thread so cancellation cannot release a running hash's slot.
+PASSWORD_HASH_CONCURRENCY = 2
+_password_slots = BoundedSemaphore(PASSWORD_HASH_CONCURRENCY)
+_password_executor = ThreadPoolExecutor(
+    max_workers=PASSWORD_HASH_CONCURRENCY, thread_name_prefix="argon2"
+)
 _ph = PasswordHasher()
 _settings = get_settings()
 
 
 def hash_password(password: str) -> str:
-    return _ph.hash(password)
+    with _password_slots:
+        return _ph.hash(password)
 
 
 def verify_password(password_hash: str, password: str) -> bool:
     try:
-        return _ph.verify(password_hash, password)
+        with _password_slots:
+            return _ph.verify(password_hash, password)
     except VerifyMismatchError:
         return False
+
+
+async def hash_password_async(password: str) -> str:
+    return await asyncio.get_running_loop().run_in_executor(
+        _password_executor, hash_password, password
+    )
+
+
+async def verify_password_async(password_hash: str, password: str) -> bool:
+    return await asyncio.get_running_loop().run_in_executor(
+        _password_executor, verify_password, password_hash, password
+    )
 
 
 def hash_token(token: str) -> str:

@@ -16,6 +16,19 @@ pytestmark = pytest.mark.skipif(not os.environ.get("PETHOME_V2_TEST_DATABASE"), 
 
 @pytest_asyncio.fixture(autouse=True)
 async def close_database_pool():
+    # These integration tests assert whole-list results: start with empty tables.
+    # Guard against ever truncating an application database.
+    from app.core.config import get_settings
+    from app.core.database import Base, engine
+    from sqlalchemy import text
+    from sqlalchemy.engine import make_url
+    name = os.environ["PETHOME_V2_TEST_DATABASE"]
+    assert name.startswith("codex_test_") or name.startswith("pethome_v2_test_")
+    assert make_url(get_settings().database_url).database == name
+    async with engine.begin() as connection:
+        tables = ", ".join('"' + table.name + '"' for table in Base.metadata.sorted_tables)
+        await connection.execute(text("TRUNCATE " + tables + " RESTART IDENTITY CASCADE"))
+    await engine.dispose()
     yield
     from app.core.database import engine
     await engine.dispose()

@@ -12,11 +12,11 @@ from sqlalchemy.exc import IntegrityError
 from app.core.config import get_settings
 from app.core.security import (
     create_access_token,
-    hash_password,
+    hash_password_async,
     hash_token,
     new_csrf_token,
     new_refresh_token,
-    verify_password,
+    verify_password_async,
 )
 from app.models.user import RefreshToken, User
 
@@ -58,7 +58,7 @@ async def register_user(
         username=username,
         email=email,
         phone=phone,
-        password_hash=hash_password(password),
+        password_hash=await hash_password_async(password),
         role="customer",
     )
     session.add(user)
@@ -86,7 +86,7 @@ async def authenticate_user(
     else:
         stmt = stmt.where(User.phone == phone)
     user = await session.scalar(stmt)
-    if not user or not user.password_hash or not verify_password(user.password_hash, password):
+    if not user or not user.password_hash or not await verify_password_async(user.password_hash, password):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="Sai thông tin đăng nhập")
     if not user.is_active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Tài khoản đã bị khóa")

@@ -55,6 +55,7 @@ def transform_image(raw, content_type):
                 return output.getvalue(), clean.width, clean.height
     except (
         ValueError,
+        SyntaxError,
         OSError,
         UnidentifiedImageError,
         Image.DecompressionBombError,

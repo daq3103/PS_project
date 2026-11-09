@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
-from app.core.security import hash_password, hash_token
+from app.core.security import hash_password_async, hash_token
 from app.models.user import PasswordResetToken, RefreshToken, User
 
 RESET_TTL = timedelta(minutes=30)
@@ -210,7 +210,7 @@ async def consume_reset_token(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Liên kết không hợp lệ hoặc đã hết hạn.")
     if not user or not user.is_active:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="Liên kết không hợp lệ hoặc đã hết hạn.")
-    user.password_hash = hash_password(new_password)
+    user.password_hash = await hash_password_async(new_password)
     user.auth_version += 1
     await session.execute(
         update(RefreshToken)

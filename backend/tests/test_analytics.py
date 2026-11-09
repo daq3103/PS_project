@@ -13,7 +13,7 @@ from sqlalchemy import func, select, update
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import require_owner
+from app.core.deps import require_platform_manager
 from app.models.analytics import AnalyticsEvent
 from app.modules.analytics import metrics, service
 from app.modules.analytics.schemas import EventIn
@@ -94,7 +94,7 @@ async def test_owner_authorization_without_database():
     async def deny():
         raise HTTPException(403, "Owner access required")
 
-    app.dependency_overrides[require_owner] = deny
+    app.dependency_overrides[require_platform_manager] = deny
     try:
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
@@ -166,7 +166,7 @@ async def test_ingestion_routes_flags_dnt_and_no_store():
         return None
 
     app.dependency_overrides[get_db] = database
-    app.dependency_overrides[require_owner] = owner
+    app.dependency_overrides[require_platform_manager] = owner
     settings = get_settings()
     previous = settings.analytics_enabled
     try:

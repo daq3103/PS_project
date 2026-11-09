@@ -14,20 +14,6 @@ def _redis_settings() -> RedisSettings:
     return RedisSettings.from_dsn(get_settings().redis_queue_url_with_auth)
 
 
-async def enqueue_revalidate_product(
-    product_slug: str, category_id: str | None = None
-) -> None:
-    redis = await create_pool(_redis_settings())
-    try:
-        await redis.enqueue_job(
-            "revalidate_product_cache",
-            product_slug,
-            category_id,
-        )
-    finally:
-        await redis.aclose()
-
-
 async def enqueue_after_commit(job_name: str, *args, **kwargs) -> None:
     redis = await create_pool(_redis_settings())
     try:

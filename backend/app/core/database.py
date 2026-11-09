@@ -44,3 +44,6 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         raise
     finally:
         await session.close()
+
+# Register commit hooks for both request and worker sessions.
+from app.core import revalidation as _revalidation  # noqa: E402, F401

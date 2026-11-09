@@ -1,0 +1,40 @@
+[
+  {
+    "mode": "read",
+    "vus": 200,
+    "elapsed": 62.3,
+    "exit": 0,
+    "reason": null,
+    "p95_ms": 11.150028,
+    "requests": 82600,
+    "server_errors": 0,
+    "statuses": {
+      "/:200": 11800,
+      "/shop:200": 11800,
+      "/search:200": 11800,
+      "/tram-cuu-ho:200": 11800,
+      "/api/v1/products:200": 11800,
+      "/api/v1/categories:200": 11800,
+      "/api/v1/community/posts:200": 11800
+    }
+  },
+  {
+    "mode": "read",
+    "vus": 400,
+    "elapsed": 42.7,
+    "exit": 137,
+    "reason": "API worker PID changed",
+    "p95_ms": 24.116794,
+    "requests": 115843,
+    "server_errors": 0,
+    "statuses": {
+      "/:200": 16549,
+      "/shop:200": 16549,
+      "/search:200": 16549,
+      "/tram-cuu-ho:200": 16549,
+      "/api/v1/products:200": 16549,
+      "/api/v1/categories:200": 16549,
+      "/api/v1/community/posts:200": 16549
+    }
+  }
+]

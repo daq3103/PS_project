@@ -1,0 +1,25 @@
+[
+  {
+    "mode": "read",
+    "vus": 200,
+    "elapsed": 7.2,
+    "exit": 99,
+    "reason": "API worker PID changed",
+    "p95_ms": 2004.510607,
+    "requests": 3040,
+    "server_errors": 738,
+    "statuses": {
+      "/:200": 528,
+      "/shop:200": 512,
+      "/search:200": 400,
+      "/tram-cuu-ho:200": 400,
+      "/api/v1/products:502": 246,
+      "/api/v1/categories:502": 245,
+      "/api/v1/community/posts:502": 246,
+      "/api/v1/categories:0": 1,
+      "/api/v1/products:200": 154,
+      "/api/v1/categories:200": 154,
+      "/api/v1/community/posts:200": 154
+    }
+  }
+]

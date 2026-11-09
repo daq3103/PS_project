@@ -1,0 +1,10 @@
+ps_project-nextjs-1 27697afab80e
+ps_project-fastapi-api-1 9c68c8aad9e5
+ps_project-fastapi-worker-1 e749031722f0
+ps_project-nginx-1 78bc6702ec1e
+beszel-agent 3a1941081efb
+beszel 0f1b499f91a9
+ps_project_cloudflared 6818fbaf8851
+ps_project-redis-queue-1 4a0646a3a34b
+ps_project-redis-cache-1 8fb36d4dd9cb
+ps_project-postgres-1 2d61820d58e2

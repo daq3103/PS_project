@@ -37,20 +37,11 @@ logger = logging.getLogger(__name__)
 async def revalidate_product_cache(
     ctx: dict, product_slug: str, category_id: str | None = None
 ) -> dict:
-    settings = get_settings()
-    tags = [f"product-{product_slug}", "catalog"]
-    if category_id:
-        tags.append(f"category-{category_id}")
+    # Drain jobs queued by older deployments without the obsolete tag scheme.
+    from app.core.revalidation import send_tags
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.post(
-            settings.nextjs_revalidate_url,
-            json={"tags": tags, "secret": settings.revalidate_secret},
-        )
-        resp.raise_for_status()
-        body = resp.json()
-        logger.info("revalidated tags=%s status=%s", tags, resp.status_code)
-        return body
+    await send_tags({"products"})
+    return {"ok": True}
 
 
 async def send_order_confirmation_email(ctx: dict, order_id: str, delivery_key: str | None = None) -> dict:

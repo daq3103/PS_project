@@ -1,0 +1,40 @@
+[
+  {
+    "mode": "read",
+    "vus": 200,
+    "elapsed": 62.3,
+    "exit": 0,
+    "reason": null,
+    "p95_ms": 11.150028,
+    "requests": 82600,
+    "server_errors": 0,
+    "statuses": {
+      "/:200": 11800,
+      "/shop:200": 11800,
+      "/search:200": 11800,
+      "/tram-cuu-ho:200": 11800,
+      "/api/v1/products:200": 11800,
+      "/api/v1/categories:200": 11800,
+      "/api/v1/community/posts:200": 11800
+    }
+  },
+  {
+    "mode": "read",
+    "vus": 400,
+    "elapsed": 62.4,
+    "exit": 0,
+    "reason": null,
+    "p95_ms": 31.640579,
+    "requests": 160636,
+    "server_errors": 0,
+    "statuses": {
+      "/:200": 22948,
+      "/shop:200": 22948,
+      "/search:200": 22948,
+      "/tram-cuu-ho:200": 22948,
+      "/api/v1/products:200": 22948,
+      "/api/v1/categories:200": 22948,
+      "/api/v1/community/posts:200": 22948
+    }
+  }
+]

@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     # 64 hex chars = 32 bytes for AES-256-GCM
     secret_encryption_key: str = ""
 
-    revalidate_secret: str = "change_me"
-    nextjs_revalidate_url: str = "http://localhost:3000/api/revalidate"
+    revalidate_secret: str = ""
+    nextjs_revalidate_url: str = "http://nextjs:3000/api/revalidate"
 
     app_public_url: str = ""
     google_client_id: str = ""

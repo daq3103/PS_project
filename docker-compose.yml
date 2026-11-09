@@ -43,8 +43,8 @@ services:
       TRUST_PROXY_HEADERS: "true"
       SITE_URL: ${SITE_URL:-}
       SEO_ALLOW_INDEXING: ${SEO_ALLOW_INDEXING:-false}
-    ports:
-      - "127.0.0.1:3000:3000"
+    expose:
+      - "3000"
     depends_on:
       - fastapi-api
     mem_limit: 1280m

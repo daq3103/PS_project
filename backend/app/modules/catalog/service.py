@@ -18,7 +18,6 @@ from app.modules.catalog.schemas import (
     VariantCreate,
     VariantUpdate,
 )
-from app.worker.enqueue import enqueue_revalidate_product
 
 
 async def list_categories(session: AsyncSession, *, active_only: bool = False) -> list[Category]:
@@ -207,15 +206,11 @@ async def update_product(
     session: AsyncSession, product_id: UUID, data: ProductUpdate
 ) -> Product:
     product = await get_product(session, product_id)
-    old_slug = product.slug
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(product, k, v)
     await session.flush()
 
     await session.refresh(product, attribute_names=["updated_at"])
-    # After commit, ARQ will revalidate — enqueue registered via session events in router
-    product._revalidate_slug = product.slug  # type: ignore[attr-defined]
-    product._revalidate_old_slug = old_slug  # type: ignore[attr-defined]
     return product
 
 
@@ -274,7 +269,3 @@ async def replace_product_images(
         out.append(pi)
     await session.flush()
     return out
-
-
-async def schedule_revalidate(product_slug: str, category_id: UUID | None = None) -> None:
-    await enqueue_revalidate_product(product_slug, str(category_id) if category_id else None)

@@ -1,0 +1,7 @@
+{
+  "cpu_max": 25.28,
+  "ram_max": 28.77,
+  "p95_window_max_ms": 60.881234,
+  "sample_count": 24,
+  "restart_oom": false
+}

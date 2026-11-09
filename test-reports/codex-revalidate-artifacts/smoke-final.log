@@ -1,0 +1,81 @@
+[
+  {
+    "check": "product create in shop",
+    "seconds": 3.42,
+    "status": 200
+  },
+  {
+    "check": "product create in search",
+    "seconds": 0.02,
+    "status": 200
+  },
+  {
+    "check": "category create",
+    "seconds": 0.03,
+    "status": 200
+  },
+  {
+    "check": "category edit",
+    "seconds": 3.71,
+    "status": 200
+  },
+  {
+    "check": "product edit",
+    "seconds": 0.02,
+    "status": 200
+  },
+  {
+    "check": "product hide",
+    "seconds": 2.16,
+    "status": 200
+  },
+  {
+    "check": "product republish",
+    "seconds": 4.02,
+    "status": 200
+  },
+  {
+    "check": "product delete",
+    "seconds": 4.01,
+    "status": 200
+  },
+  {
+    "check": "category delete",
+    "seconds": 3.73,
+    "status": 404
+  },
+  {
+    "check": "community create",
+    "seconds": 0.02,
+    "status": 200
+  },
+  {
+    "check": "community edit pending hidden",
+    "seconds": 2.24,
+    "status": 200
+  },
+  {
+    "check": "community edit approved",
+    "seconds": 2.22,
+    "status": 200
+  },
+  {
+    "check": "community close",
+    "seconds": 2.22,
+    "status": 200
+  },
+  {
+    "check": "community hide",
+    "seconds": 2.22,
+    "status": 200
+  },
+  {
+    "check": "external blocked; internal bad secret rejected",
+    "ok": true
+  },
+  {
+    "check": "exact test UUID cleanup",
+    "prefix": "codex_test_4c2cbdc747",
+    "ok": true
+  }
+]

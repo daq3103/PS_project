@@ -4,7 +4,6 @@ from uuid import UUID
 
 from fastapi import (
     APIRouter,
-    BackgroundTasks,
     Depends,
     HTTPException,
     Query,
@@ -160,16 +159,12 @@ async def get_product_stock(
 @router.post("/products", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
 async def create_product(
     body: ProductCreate,
-    background: BackgroundTasks,
     _staff: User = Depends(require_platform_manager),
     session: AsyncSession = Depends(get_db),
 ) -> ProductOut:
     product = await service.create_product(session, body)
-    # Pattern 4.4: commit DB trước, rồi mới enqueue revalidate
+    # Public cache hooks run after this commit.
     await session.commit()
-    background.add_task(
-        service.schedule_revalidate, product.slug, product.category_id
-    )
     return ProductOut.model_validate(product)
 
 
@@ -177,15 +172,11 @@ async def create_product(
 async def update_product(
     product_id: UUID,
     body: ProductUpdate,
-    background: BackgroundTasks,
     _staff: User = Depends(require_platform_manager),
     session: AsyncSession = Depends(get_db),
 ) -> ProductOut:
     product = await service.update_product(session, product_id, body)
     await session.commit()
-    background.add_task(
-        service.schedule_revalidate, product.slug, product.category_id
-    )
     return ProductOut.model_validate(product)
 
 
@@ -203,16 +194,11 @@ async def list_product_images(
 async def update_product_images(
     product_id: UUID,
     body: list[ProductImageUpdateIn],
-    background: BackgroundTasks,
     _staff: User = Depends(require_platform_manager),
     session: AsyncSession = Depends(get_db),
 ) -> list[ProductImageOut]:
     images = await service.replace_product_images(session, product_id, body)
     await session.commit()
-    product = await service.get_product(session, product_id)
-    background.add_task(
-        service.schedule_revalidate, product.slug, product.category_id
-    )
     return [ProductImageOut.model_validate(img) for img in images]
 
 
@@ -224,16 +210,11 @@ async def update_product_images(
 async def create_variant(
     product_id: UUID,
     body: VariantCreate,
-    background: BackgroundTasks,
     _staff: User = Depends(require_platform_manager),
     session: AsyncSession = Depends(get_db),
 ) -> VariantOut:
-    product = await service.get_product(session, product_id)
     variant = await service.create_variant(session, product_id, body)
     await session.commit()
-    background.add_task(
-        service.schedule_revalidate, product.slug, product.category_id
-    )
     return VariantOut.model_validate(variant)
 
 
@@ -241,16 +222,11 @@ async def create_variant(
 async def update_variant(
     variant_id: UUID,
     body: VariantUpdate,
-    background: BackgroundTasks,
     _staff: User = Depends(require_platform_manager),
     session: AsyncSession = Depends(get_db),
 ) -> VariantOut:
-    variant, product_slug = await service.update_variant(session, variant_id, body)
-    product = await service.get_product(session, variant.product_id)
+    variant, _product_slug = await service.update_variant(session, variant_id, body)
     await session.commit()
-    background.add_task(
-        service.schedule_revalidate, product_slug, product.category_id
-    )
     return VariantOut.model_validate(variant)
 
 

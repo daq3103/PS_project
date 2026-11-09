@@ -224,7 +224,7 @@ const rescuePendingKeys = new Map<string,string>();
 async function rescueRequest<T>(path:string,body?:unknown,method="POST"):Promise<T>{
   if(body===undefined) {
     const publicRead = /^(rescue\/animals(?:\/[^/?]+)?|rescue\/transparency)(?:\?|$)/.test(path);
-    return apiFetch<T>(`/api/v1/${path}`, publicRead ? {revalidate: 60} : {cache:"no-store"});
+    return apiFetch<T>(`/api/v1/${path}`, publicRead ? {revalidate: 60, nextTags: ["rescue"]} : {cache:"no-store"});
   }
   const payload=JSON.stringify(body),scope=`${method}:${path}:${payload}`;
   const key=rescuePendingKeys.get(scope)??crypto.randomUUID();rescuePendingKeys.set(scope,key);
@@ -246,11 +246,11 @@ export const api = {
   analyticsSystem: () => apiFetch<SystemReport>("/api/v1/admin/analytics/system", { cache: "no-store" }),
   listCategories: (activeOnly = true) =>
     apiFetch<CategoryDto[]>(`/api/v1/categories?active_only=${activeOnly}`, {
-      nextTags: ["catalog"],
+      nextTags: ["categories"],
     }),
   adminListCategories: () =>
     apiFetch<CategoryDto[]>("/api/v1/admin/catalog/categories?active_only=false", { cache: "no-store" }),
-  shopNavigation: () => apiFetch<ShopNavItem[]>("/api/v1/shop/navigation", { cache: "no-store" }),
+  shopNavigation: () => apiFetch<ShopNavItem[]>("/api/v1/shop/navigation", { nextTags: ["station-config", "categories"] }),
   adminShopNavigation: () => apiFetch<ShopNavItem[]>("/api/v1/admin/shop/navigation", { cache: "no-store" }),
   saveShopNavigation: (items: ShopNavItem[]) => apiFetch<ShopNavItem[]>("/api/v1/admin/shop/navigation", {
     method: "PUT", body: JSON.stringify({ items }), cache: "no-store",
@@ -266,7 +266,7 @@ export const api = {
   adminListProducts: (qs: string) =>
     apiFetch<ProductDto[]>(`/api/v1/admin/catalog/products?${qs}`, { cache: "no-store" }),
   listProducts: (qs: string) =>
-    apiFetch<ProductDto[]>(`/api/v1/products?${qs}`, { nextTags: ["catalog"] }),
+    apiFetch<ProductDto[]>(`/api/v1/products?${qs}`, { nextTags: ["products"] }),
   getProductBySlug: (slug: string) =>
     apiFetch<ProductDto>(`/api/v1/products/by-slug/${slug}`, {
       cache: "no-store",
@@ -283,7 +283,7 @@ export const api = {
     }> }>(`/api/v1/products/${productId}/stock`, { cache: "no-store" }),
   getCategoryBySlug: (slug: string) =>
     apiFetch<CategoryDto>(`/api/v1/categories/by-slug/${slug}`, {
-      nextTags: ["catalog"],
+      nextTags: ["categories"],
     }),
   me: () => apiFetch<{ user: UserDto | null; csrf_token: string | null; admin_verified?: boolean }>("/api/v1/auth/me", {
     cache: "no-store",
@@ -632,7 +632,7 @@ export const api = {
     }),
 
   // Community rescue
-  communityPetOptions: () => apiFetch<PetOptions>("/api/v1/community/pet-options", { revalidate: 3600 }),
+  communityPetOptions: () => apiFetch<PetOptions>("/api/v1/community/pet-options", { revalidate: 3600, nextTags: ["station-config"] }),
   listCommunityPosts: (params?: {
     post_type?: "lost_pet" | "found_pet" | "adoption";
     province_id?: number;
@@ -662,13 +662,13 @@ export const api = {
     }
     const q = qs.toString();
     return apiFetch<{ items: CommunityPostPublicOut[]; next_cursor: string | null }>(`/api/v1/community/posts${q ? `?${q}` : ""}`, {
-      revalidate: 30,
+      revalidate: 30, nextTags: ["community"],
     });
   },
 
   getCommunityPost: (slug: string) =>
     apiFetch<CommunityPostPublicOut>(`/api/v1/community/posts/${encodeURIComponent(slug)}`, {
-      revalidate: 30,
+      revalidate: 30, nextTags: ["community"],
     }),
 
   revealCommunityContact: (slug: string) =>
@@ -772,8 +772,8 @@ export const api = {
       cache: "no-store",
     }),
 
-  communityConfig: () => apiFetch<{ enabled: boolean; turnstile_site_key: string }>("/api/v1/community/config", { revalidate: 300 }),
-  communityLocations: () => apiFetch<{ version: string; provinces: { id: number; name: string }[] }>("/api/v1/community/locations", { revalidate: 3600 }),
+  communityConfig: () => apiFetch<{ enabled: boolean; turnstile_site_key: string }>("/api/v1/community/config", { revalidate: 300, nextTags: ["station-config"] }),
+  communityLocations: () => apiFetch<{ version: string; provinces: { id: number; name: string }[] }>("/api/v1/community/locations", { revalidate: 3600, nextTags: ["station-config"] }),
   getMyCommunityPost: (id: string) => apiFetch<CommunityPostOwnerOut>(`/api/v1/community/me/posts/${id}`, { cache: "no-store" }),
   applyForAdoption: (id: string, body: AdoptionInput, key: string) => apiFetch<AdoptionRequestOut>(`/api/v1/community/posts/${id}/adoption-requests`, {
     method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(body), cache: "no-store",

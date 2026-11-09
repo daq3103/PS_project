@@ -1,0 +1,10 @@
+{
+  "/healthz": 200,
+  "/readyz": 200,
+  "/": 200,
+  "/shop": 200,
+  "/tram-cuu-ho": 200,
+  "POST /api/revalidate": 404,
+  "POST /api/revalidate/": 404,
+  "POST /api/revalidate%2f": 404
+}

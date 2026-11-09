@@ -1,0 +1,257 @@
+ Image ps_project-nextjs Building
+ Image ps_project-fastapi-api Building
+ Image ps_project-fastapi-worker Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.68kB done
+#1 DONE 0.0s
+
+#2 [fastapi-api internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.29kB done
+#2 DONE 0.0s
+
+#3 [nextjs internal] load build definition from Dockerfile
+#3 transferring dockerfile: 956B done
+#3 DONE 0.0s
+
+#4 [fastapi-worker internal] load metadata for docker.io/library/python:3.12-slim
+#4 DONE 0.8s
+
+#5 [fastapi-worker internal] load .dockerignore
+#5 transferring context: 123B done
+#5 DONE 0.0s
+
+#6 [fastapi-worker  1/11] FROM docker.io/library/python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+#6 resolve docker.io/library/python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b 0.0s done
+#6 DONE 0.0s
+
+#7 [fastapi-worker internal] load build context
+#7 transferring context: 18.26kB done
+#7 DONE 0.0s
+
+#8 [fastapi-worker  3/11] WORKDIR /app
+#8 CACHED
+
+#9 [fastapi-worker  2/11] RUN apt-get update && apt-get install -y --no-install-recommends     curl tzdata     && ln -snf /usr/share/zoneinfo/Asia/Ho_Chi_Minh /etc/localtime     && echo Asia/Ho_Chi_Minh > /etc/timezone     && rm -rf /var/lib/apt/lists/*
+#9 CACHED
+
+#10 [fastapi-worker  4/11] COPY pyproject.toml ./
+#10 CACHED
+
+#11 [fastapi-api  5/11] RUN pip install --no-cache-dir     "google-auth[requests]>=2.38.0,<3"     "fastapi>=0.115.0"     "uvicorn[standard]>=0.32.0"     "sqlalchemy[asyncio]>=2.0.36"     "asyncpg>=0.30.0"     "alembic>=1.14.0"     "pydantic>=2.10.0"     "pydantic-settings>=2.6.0"     "redis>=5.2.0"     "arq>=0.26.1"     "httpx>=0.28.0"     "argon2-cffi>=23.1.0"     "PyJWT>=2.10.0"     "cryptography>=44.0.0"     "python-multipart>=0.0.17"     "email-validator>=2.2.0"     "pyotp>=2.9.0"     "python-slugify>=8.0.0"     "Pillow>=11.0.0"     "psutil>=6.1.0,<8"
+#11 CACHED
+
+#12 [fastapi-worker  6/11] COPY app ./app
+#12 DONE 0.0s
+
+#13 [fastapi-worker  7/11] COPY alembic ./alembic
+#13 DONE 0.0s
+
+#14 [fastapi-api  8/11] COPY alembic.ini ./
+#14 DONE 0.0s
+
+#15 [fastapi-worker  9/11] COPY entrypoint.sh ./
+#15 DONE 0.0s
+
+#16 [fastapi-api 10/11] COPY scripts ./scripts
+#16 DONE 0.0s
+
+#17 [fastapi-api 11/11] RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
+#17 DONE 0.1s
+
+#18 [nextjs internal] load metadata for docker.io/library/node:22-alpine
+#18 DONE 1.2s
+
+#19 [nextjs internal] load .dockerignore
+#19 transferring context: 121B done
+#19 DONE 0.0s
+
+#20 [nextjs deps 1/4] FROM docker.io/library/node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#20 resolve docker.io/library/node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 0.0s done
+#20 DONE 0.0s
+
+#21 [nextjs internal] load build context
+#21 transferring context: 60.85kB done
+#21 DONE 0.0s
+
+#22 [nextjs deps 2/4] WORKDIR /app
+#22 CACHED
+
+#23 [nextjs deps 4/4] RUN npm install
+#23 CACHED
+
+#24 [nextjs deps 3/4] COPY package.json package-lock.json* ./
+#24 CACHED
+
+#25 [nextjs builder 3/5] COPY --from=deps /app/node_modules ./node_modules
+#25 CACHED
+
+#26 [nextjs builder 4/5] COPY . .
+#26 DONE 0.0s
+
+#27 [fastapi-worker] exporting to image
+#27 exporting layers 0.1s done
+#27 exporting manifest sha256:31f631d0ad106c1038cdca5155a51aab1b52bc26b8683edbf73bf54c96389710 0.0s done
+#27 exporting config sha256:87e4e7a9b99cc54a91889e49b40e5c06239c252946c6afa1ff5acf20f6dc4354 0.0s done
+#27 exporting attestation manifest sha256:d4dc0fa3693a98eec3fcb048f40921f774d81b95c0f997091bae16cb480075d7 0.0s done
+#27 exporting manifest list sha256:5a1311f4499d7e203e3f7d46872e684bd8b1e81065cabaf757fa174eed726106 0.0s done
+#27 naming to docker.io/library/ps_project-fastapi-worker:latest
+#27 naming to docker.io/library/ps_project-fastapi-worker:latest done
+#27 unpacking to docker.io/library/ps_project-fastapi-worker:latest 0.1s done
+#27 DONE 0.3s
+
+#28 [fastapi-api] exporting to image
+#28 exporting layers 0.1s done
+#28 exporting manifest sha256:02ac5921a2b228d9ac68548ccaf326750e5a3520ed4143a1b74e9a559e960b55 0.0s done
+#28 exporting config sha256:497bb282fd77268aa6570cb19c85241601678c08355662d279526fd72c4ef3aa 0.0s done
+#28 exporting attestation manifest sha256:dd510a594feda6f852916100e0949897f414bcae161a9acb62615f2ec85d6a6d 0.0s done
+#28 exporting manifest list sha256:966a4d282622d556ddb1ff7c8087cf4e98ba7cb0e71060820e4502f026aef4e1 0.0s done
+#28 naming to docker.io/library/ps_project-fastapi-api:latest done
+#28 unpacking to docker.io/library/ps_project-fastapi-api:latest 0.1s done
+#28 DONE 0.3s
+
+#29 [fastapi-worker] resolving provenance for metadata file
+#29 DONE 0.0s
+
+#30 [fastapi-api] resolving provenance for metadata file
+#30 DONE 0.0s
+
+#31 [nextjs builder 5/5] RUN npm run build
+#31 0.423
+#31 0.423 > pethome-frontend@0.2.0 build
+#31 0.423 > next build
+#31 0.423
+#31 1.188    ▲ Next.js 15.5.28
+#31 1.188    - Experiments (use with caution):
+#31 1.188      · cpus: 2
+#31 1.188      ✓ webpackMemoryOptimizations
+#31 1.188
+#31 1.234    Creating an optimized production build ...
+#31 14.84  ✓ Compiled successfully in 11.2s
+#31 14.84    Linting and checking validity of types ...
+#31 19.06
+#31 19.06 ./src/app/(admin)/admin/community/page.tsx
+#31 19.06 78:60  Warning: The ref value 'requestId.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'requestId.current' to a variable inside the effect, and use that variable in the cleanup function.  react-hooks/exhaustive-deps
+#31 19.06
+#31 19.06 info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules
+#31 22.59    Collecting page data ...
+#31 24.78    Generating static pages (0/13) ...
+#31 25.45    Generating static pages (3/13)
+#31 25.45    Generating static pages (6/13)
+#31 25.54    Generating static pages (9/13)
+#31 25.54  ✓ Generating static pages (13/13)
+#31 26.40    Finalizing page optimization ...
+#31 26.40    Collecting build traces ...
+#31 40.42
+#31 40.43 Route (app)                                 Size  First Load JS  Revalidate  Expire
+#31 40.43 ┌ ○ /                                     2.1 kB         119 kB          1m      1y
+#31 40.43 ├ ○ /_not-found                            170 B         103 kB          1m      1y
+#31 40.43 ├ ƒ /account                             1.15 kB         112 kB
+#31 40.43 ├ ƒ /account/addresses                   2.17 kB         113 kB
+#31 40.43 ├ ƒ /account/adoption-requests           1.66 kB         113 kB
+#31 40.43 ├ ƒ /account/community                   2.38 kB         114 kB
+#31 40.43 ├ ƒ /account/community/[id]              1.51 kB         113 kB
+#31 40.43 ├ ƒ /account/community/[id]/edit           132 B         119 kB
+#31 40.43 ├ ƒ /account/orders                      2.03 kB         113 kB
+#31 40.43 ├ ƒ /account/profile                      3.1 kB         114 kB
+#31 40.43 ├ ƒ /account/rescue                      6.47 kB         118 kB
+#31 40.43 ├ ƒ /account/support                       132 B         115 kB
+#31 40.43 ├ ƒ /admin                               4.81 kB         116 kB
+#31 40.43 ├ ƒ /admin/analytics                     6.59 kB         114 kB
+#31 40.43 ├ ƒ /admin/categories                    4.38 kB         116 kB
+#31 40.43 ├ ƒ /admin/community                      7.1 kB         124 kB
+#31 40.43 ├ ƒ /admin/community/[id]/edit             130 B         119 kB
+#31 40.43 ├ ƒ /admin/community/adoptions           2.75 kB         114 kB
+#31 40.43 ├ ƒ /admin/community/metrics             1.51 kB         113 kB
+#31 40.43 ├ ƒ /admin/community/new                   131 B         119 kB
+#31 40.43 ├ ƒ /admin/community/reports             2.02 kB         113 kB
+#31 40.43 ├ ƒ /admin/inventory-lots                7.32 kB         115 kB
+#31 40.43 ├ ƒ /admin/operations                       2 kB         110 kB
+#31 40.43 ├ ƒ /admin/orders                        8.79 kB         117 kB
+#31 40.43 ├ ƒ /admin/products                      9.64 kB         121 kB
+#31 40.43 ├ ƒ /admin/promotions                       6 kB         114 kB
+#31 40.43 ├ ƒ /admin/reports                       5.14 kB         116 kB
+#31 40.43 ├ ƒ /admin/rescue                        8.44 kB         120 kB
+#31 40.43 ├ ƒ /admin/rescue/activity               3.47 kB         111 kB
+#31 40.43 ├ ƒ /admin/rescue/audit                  1.09 kB         109 kB
+#31 40.43 ├ ƒ /admin/rescue/coordination           7.68 kB         119 kB
+#31 40.43 ├ ƒ /admin/rescue/finance                7.62 kB         116 kB
+#31 40.43 ├ ƒ /admin/reviews                       3.39 kB         111 kB
+#31 40.43 ├ ƒ /admin/settings                      1.83 kB         110 kB
+#31 40.43 ├ ƒ /admin/shop                          2.74 kB         114 kB
+#31 40.43 ├ ƒ /admin/shop/insights                 5.59 kB         113 kB
+#31 40.43 ├ ƒ /admin/shop/menu                     3.24 kB         111 kB
+#31 40.43 ├ ƒ /admin/staff                         3.42 kB         111 kB
+#31 40.43 ├ ƒ /admin/support                         132 B         115 kB
+#31 40.43 ├ ƒ /api/proxy/[...path]                   170 B         103 kB
+#31 40.43 ├ ƒ /api/revalidate                        170 B         103 kB
+#31 40.43 ├ ● /c/[category_slug]                     187 B         112 kB
+#31 40.43 ├ ƒ /cart                                 3.3 kB         120 kB
+#31 40.43 ├ ƒ /catalog-filter/[category_slug]        187 B         112 kB
+#31 40.43 ├ ƒ /checkout                             3.3 kB         115 kB
+#31 40.43 ├ ƒ /forgot-password                      3.4 kB         115 kB
+#31 40.43 ├ ƒ /login                               3.06 kB         114 kB
+#31 40.43 ├ ƒ /p/[product_slug]                    2.03 kB         119 kB
+#31 40.43 ├ ƒ /register                            3.06 kB         114 kB
+#31 40.43 ├ ƒ /reset-password                      1.47 kB         113 kB
+#31 40.43 ├ ƒ /robots.txt                            170 B         103 kB
+#31 40.43 ├ ƒ /search                                187 B         112 kB
+#31 40.43 ├ ○ /shop                                  187 B         112 kB          1m      1y
+#31 40.43 ├ ƒ /sitemap.xml                           170 B         103 kB
+#31 40.43 ├ ƒ /track-order                         3.93 kB         115 kB
+#31 40.43 ├ ƒ /tram-cuu-ho                         3.71 kB         115 kB
+#31 40.43 ├ ● /tram-cuu-ho/[slug]                  4.19 kB         121 kB
+#31 40.43 ├ ○ /tram-cuu-ho/bao-tin                 4.72 kB         113 kB          1m      1y
+#31 40.43 ├ ● /tram-cuu-ho/be/[slug]                 844 B         112 kB
+#31 40.43 ├ ƒ /tram-cuu-ho/cac-be                    169 B         106 kB
+#31 40.43 ├ ƒ /tram-cuu-ho/dang-tin                  131 B         119 kB
+#31 40.43 ├ ○ /tram-cuu-ho/dong-hanh               2.85 kB         114 kB          1m      1y
+#31 40.43 ├ ○ /tram-cuu-ho/minh-bach                 662 B         109 kB          1m      1y
+#31 40.43 └ ○ /tram-cuu-ho/ung-ho                  2.85 kB         114 kB          1m      1y
+#31 40.43 + First Load JS shared by all             103 kB
+#31 40.43   ├ chunks/1255-dc3ddf72a1dc71a7.js      46.6 kB
+#31 40.43   ├ chunks/4bd1b696-f785427dddbba9fb.js  54.2 kB
+#31 40.43   └ other shared chunks (total)          1.93 kB
+#31 40.43
+#31 40.43
+#31 40.43 ƒ Middleware                             34.1 kB
+#31 40.43
+#31 40.43 ○  (Static)   prerendered as static content
+#31 40.43 ●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+#31 40.43 ƒ  (Dynamic)  server-rendered on demand
+#31 40.43
+#31 40.48 npm notice
+#31 40.48 npm notice New major version of npm available! 10.9.9 -> 12.2.2
+#31 40.48 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.2
+#31 40.48 npm notice To update run: npm install -g npm@12.2.2
+#31 40.48 npm notice
+#31 DONE 40.5s
+
+#32 [nextjs runner 3/6] RUN apk add --no-cache tzdata     && cp /usr/share/zoneinfo/Asia/Ho_Chi_Minh /etc/localtime     && echo Asia/Ho_Chi_Minh > /etc/timezone
+#32 CACHED
+
+#33 [nextjs runner 4/6] COPY --from=builder /app/public ./public
+#33 CACHED
+
+#34 [nextjs runner 5/6] COPY --from=builder /app/.next/standalone ./
+#34 DONE 0.2s
+
+#35 [nextjs runner 6/6] COPY --from=builder /app/.next/static ./.next/static
+#35 DONE 0.0s
+
+#36 [nextjs] exporting to image
+#36 exporting layers
+#36 exporting layers 2.5s done
+#36 exporting manifest sha256:f91111e2bae5d6ed00a8fba08d7a8d999f15055b043e2853b321bd5287e7d9cc done
+#36 exporting config sha256:13c1ddd6c80dd45f1399bfb13d4a62818a2087e8fa7fa2d55f891974b10fcbfa done
+#36 exporting attestation manifest sha256:04174c51f5becc125fa17e5ec6120e47f0dfc7704ff476b21b3be578ce0c2b05 done
+#36 exporting manifest list sha256:c5e3758e2ee5ce4195a12b229eb52559e1d884a0e69cc3a99d57224a90eccccb done
+#36 naming to docker.io/library/ps_project-nextjs:latest done
+#36 unpacking to docker.io/library/ps_project-nextjs:latest
+#36 unpacking to docker.io/library/ps_project-nextjs:latest 0.5s done
+#36 DONE 3.1s
+
+#37 [nextjs] resolving provenance for metadata file
+#37 DONE 0.0s
+ Image ps_project-nextjs Built
+ Image ps_project-fastapi-api Built
+ Image ps_project-fastapi-worker Built

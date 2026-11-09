@@ -1,18 +1,19 @@
 import { indexingEnabled, siteOrigin } from "@/lib/seo";
 import { BRAND } from "@/lib/brand";
 import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Be_Vietnam_Pro, Fraunces } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-const outfit = Outfit({
-  subsets: ["latin", "latin-ext"],
+const outfit = Be_Vietnam_Pro({
+  subsets: ["latin", "latin-ext", "vietnamese"],
+  weight: ["300", "400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
 
 const fraunces = Fraunces({
-  subsets: ["latin", "latin-ext"],
+  subsets: ["latin", "latin-ext", "vietnamese"],
   variable: "--font-display",
   display: "swap",
 });

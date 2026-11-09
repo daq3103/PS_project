@@ -8,6 +8,7 @@ import pytest_asyncio
 from sqlalchemy import func, select
 
 from app.core.database import AsyncSessionLocal
+from app.models.catalog import ProductImage
 from app.models.commerce import Order
 from app.models.inventory import StockMovement
 from app.models.user import User
@@ -144,6 +145,10 @@ async def test_catalog_first_save_and_archive_preserves_stock_history():
         lot = await client.post("/api/v1/admin/lots", json={"variant_id":vid,"lot_no":"V2-LOT-"+suffix,"qty":10,"unit_cost":5000})
         assert lot.status_code == 201, lot.text
         lid=lot.json()["id"]
+        # Existing external links remain editable after migrating to managed uploads.
+        async with AsyncSessionLocal() as db:
+            db.add(ProductImage(product_id=uuid.UUID(pid), legacy_url="/brand/cat-food.jpg"))
+            await db.commit()
         images = await client.put(f"/api/v1/admin/products/{pid}/images", json=[{"r2_url":"/brand/cat-food.jpg","sort_order":0}])
         assert images.status_code == 200, images.text
         cart = await client.post("/api/v1/cart/items", json={"variant_id":vid,"qty":3})

@@ -152,13 +152,15 @@ class ProductImageOut(BaseModel):
     product_id: UUID
     variant_id: UUID | None
     r2_url: str
+    storage_key: str | None = None
     alt_text: str | None
     sort_order: int
     created_at: datetime
 
 
 class ProductImageUpdateIn(BaseModel):
-    r2_url: str = Field(min_length=1)
+    r2_url: str = ""
+    storage_key: str | None = Field(default=None, pattern=r"^products/[A-Za-z0-9_-]{32}\.jpg$")
     alt_text: str | None = None
     variant_id: UUID | None = None
     sort_order: int = 0

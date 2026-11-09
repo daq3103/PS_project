@@ -5,10 +5,12 @@ from uuid import UUID
 from fastapi import (
     APIRouter,
     Depends,
+    File,
     HTTPException,
     Query,
     Request,
     Response,
+    UploadFile,
     status,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -199,6 +201,12 @@ async def update_product_images(
 ) -> list[ProductImageOut]:
     images = await service.replace_product_images(session, product_id, body)
     await session.commit()
+    from starlette.concurrency import run_in_threadpool
+
+    from app.core.storage import get_storage
+    for key in session.info.pop("removed_product_keys", set()):
+        # Deletion happens only after the database transaction succeeds.
+        await run_in_threadpool(get_storage().delete, key, public=True)
     return [ProductImageOut.model_validate(img) for img in images]
 
 
@@ -234,3 +242,64 @@ async def require_public_product(session, product):
     category = await session.get(Category, product.category_id)
     if product.status != "active" or not category or not category.is_active:
         raise HTTPException(404, "Không tìm thấy sản phẩm.")
+
+
+@router.post("/admin/products/{product_id}/images/upload", response_model=ProductImageOut, status_code=201)
+async def upload_product_image(
+    product_id: UUID,
+    file: UploadFile = File(...),
+    user: User = Depends(require_platform_manager),
+    session: AsyncSession = Depends(get_db),
+):
+    import secrets
+
+    from sqlalchemy import func, select
+    from starlette.concurrency import run_in_threadpool
+
+    from app.core.config import get_settings
+    from app.core.storage import get_storage
+    from app.models.catalog import ProductImage
+    from app.modules.community.upload_service import FORMATS, transform_image
+
+    product = await service.get_product(session, product_id)
+    if len(product.images) >= 20:
+        raise HTTPException(422, "Mỗi sản phẩm tối đa 20 ảnh")
+    from app.core.rate_limit import enforce_rate_limit
+    await enforce_rate_limit(key="product:image-upload:" + str(user.id), limit=60, window_seconds=3600)
+    maximum = get_settings().max_community_upload_bytes
+    raw = await file.read(maximum + 1)
+    if len(raw) > maximum:
+        raise HTTPException(413, "Ảnh vượt quá 5 MB")
+    if file.content_type not in FORMATS:
+        raise HTTPException(422, "Chỉ nhận JPEG, PNG hoặc WebP")
+    data, _, _ = await run_in_threadpool(transform_image, raw, file.content_type)
+    key = "products/" + secrets.token_urlsafe(24) + ".jpg"
+    storage = get_storage()
+    await run_in_threadpool(storage.put, key, data, public=True)
+    order = await session.scalar(select(func.max(ProductImage.sort_order)).where(ProductImage.product_id == product_id))
+    image = ProductImage(product_id=product_id, storage_key=key, sort_order=(order or 0) + 1)
+    session.add(image)
+    try:
+        await session.flush()
+        result = ProductImageOut.model_validate(image)
+        await session.commit()
+    except Exception:
+        await run_in_threadpool(storage.delete, key, public=True)
+        raise
+    return result
+
+
+@router.get("/media/products/{filename}")
+async def local_product_image(filename: str, session: AsyncSession = Depends(get_db)):
+    import re
+
+    from sqlalchemy import select
+
+    from app.core.storage import media_response
+    from app.models.catalog import ProductImage
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32}\.jpg", filename):
+        raise HTTPException(404, "Không tìm thấy ảnh")
+    key = "products/" + filename
+    if not await session.scalar(select(ProductImage.id).where(ProductImage.storage_key == key).limit(1)):
+        raise HTTPException(404, "Không tìm thấy ảnh")
+    return await media_response(key, public=True)

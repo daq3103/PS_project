@@ -215,8 +215,8 @@ async def publish(
     db: AsyncSession = Depends(get_db),
 ):
     row = await db.scalar(select(RescueAsset).where(RescueAsset.id == ident).with_for_update())
-    if not row or row.deleted_at or row.resource_kind not in ("animal", "fund"):
-        svc.fail("Không công bố giấy tờ của người báo hoặc người nhận nuôi.", status=422)
+    if not row or row.deleted_at or row.resource_kind != "animal":
+        svc.fail("Chỉ công bố ảnh hồ sơ bé đã duyệt; chứng từ và bằng chứng luôn riêng tư.", status=422)
     if not rights_confirmed:
         svc.fail(
             "Cần kiểm tra quyền dùng ảnh và che thông tin riêng trước khi công bố.", status=422
@@ -276,7 +276,7 @@ async def public_image(ident: UUID, db: AsyncSession = Depends(get_db)):
         or not row.public
         or not row.publication_allowed
         or row.deleted_at
-        or row.resource_kind not in ("animal", "fund")
+        or row.resource_kind != "animal"
     ):
         svc.fail("Không tìm thấy ảnh công khai.", status=404)
     if row.resource_kind == "animal":

@@ -6,9 +6,11 @@ from uuid import UUID
 
 from sqlalchemy import exists, or_, select
 from sqlalchemy.dialects.postgresql import insert
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
+from app.core.storage import get_storage
 from app.models.community import (
     AdoptionRequest,
     CommunityJobOutbox,
@@ -180,7 +182,7 @@ async def cleanup_community_data(ctx):
                 .limit(1)
             ):
                 continue
-            upload_service.get_image_path(upload.object_key).unlink(missing_ok=True)
+            await run_in_threadpool(get_storage().delete, upload.object_key)
             await session.delete(upload)
             removed += 1
         cutoff = moment - timedelta(days=get_settings().community_retention_days)

@@ -823,8 +823,6 @@ async def publish_fund(
 
 @router.get("/rescue/transparency")
 async def transparency(db: AsyncSession = Depends(get_db)):
-    from app.models.rescue_workflow import RescueAsset
-
     funds = (
         await db.scalars(
             select(Fund)
@@ -835,24 +833,11 @@ async def transparency(db: AsyncSession = Depends(get_db)):
     ).all()
     result = []
     for fund in funds:
-        proofs = (
-            await db.scalars(
-                select(RescueAsset).where(
-                    RescueAsset.resource_kind == "fund",
-                    RescueAsset.resource_id == fund.id,
-                    RescueAsset.public.is_(True),
-                    RescueAsset.publication_allowed.is_(True),
-                    RescueAsset.deleted_at.is_(None),
-                )
-            )
-        ).all()
         result.append(
             {
                 **fund.public_report,
                 "fund_id": str(fund.id),
-                "proofs": [
-                    {"url": f"/api/proxy/api/v1/rescue/public-images/{p.id}"} for p in proofs
-                ],
+                "proofs": [],  # Evidence stays behind the authorized private download API.
             }
         )
     return result

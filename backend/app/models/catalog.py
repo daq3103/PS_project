@@ -120,7 +120,14 @@ class ProductImage(Base):
     variant_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("product_variants.id", ondelete="SET NULL")
     )
-    r2_url: Mapped[str] = mapped_column(Text, nullable=False)
+    legacy_url: Mapped[str | None] = mapped_column("r2_url", Text, nullable=True)
+    storage_key: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def r2_url(self) -> str:
+        from app.core.storage import public_url
+        return public_url(self.storage_key) if self.storage_key else (self.legacy_url or "")
+
     alt_text: Mapped[str | None] = mapped_column(String(255))
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(

@@ -30,6 +30,7 @@ services:
       dockerfile: Dockerfile
       network: host
       args:
+        PUBLIC_MEDIA_BASE_URL: ${PUBLIC_MEDIA_BASE_URL:-}
         SITE_URL: ${SITE_URL:-}
         SEO_ALLOW_INDEXING: ${SEO_ALLOW_INDEXING:-false}
         INTERNAL_API_URL: http://127.0.0.1:8000

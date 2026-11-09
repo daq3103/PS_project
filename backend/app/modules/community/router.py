@@ -4,7 +4,6 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -175,12 +174,9 @@ async def get_upload(
 ):
     if not await upload_service.can_view_upload(session, object_key, user):
         raise HTTPException(404, "Không tìm thấy ảnh")
-    path = upload_service.get_image_path(object_key)
-    if not path.is_file():
-        raise HTTPException(404, "Không tìm thấy ảnh")
-    return FileResponse(
-        path, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"}
-    )
+    from app.core.storage import media_response
+    return await media_response(object_key)
+
 
 
 @router.post(

@@ -34,7 +34,7 @@ async def create_category(session: AsyncSession, data: CategoryCreate) -> Catego
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Danh mục này đã tồn tại. Vui lòng đặt tên khác.")
     payload = data.model_dump()
     if "sort_order" not in data.model_fields_set:
-        payload["sort_order"] = int(await session.scalar(select(func.coalesce(func.max(Category.sort_order), -1)))) + 1
+        payload["sort_order"] = int((await session.scalar(select(func.coalesce(func.max(Category.sort_order), -1)))) or 0) + 1
     cat = Category(**payload)
     session.add(cat)
     await session.flush()
@@ -249,7 +249,20 @@ async def update_variant(
 async def replace_product_images(
     session: AsyncSession, product_id: UUID, images: list[ProductImageUpdateIn]
 ) -> list[ProductImage]:
-    await get_product(session, product_id)
+    product = await get_product(session, product_id)
+    if len(images) > 20:
+        raise HTTPException(422, "Mỗi sản phẩm tối đa 20 ảnh")
+    existing = {image.storage_key: image for image in product.images if image.storage_key}
+    # Only attach objects already uploaded to this product; never accept arbitrary bucket keys.
+    for image in images:
+        if image.storage_key and image.storage_key not in existing:
+            raise HTTPException(422, "Ảnh chưa được tải lên cho sản phẩm này")
+        if not image.storage_key:
+            previous = next((row for row in product.images if row.r2_url == image.r2_url), None)
+            if not previous:
+                raise HTTPException(422, "Vui lòng tải ảnh lên; chỉ giữ lại liên kết cũ đã có")
+            image.storage_key = previous.storage_key
+    session.info["removed_product_keys"] = set(existing) - {image.storage_key for image in images}
     await session.execute(
         text("""
             DELETE FROM product_images WHERE product_id = :pid
@@ -261,7 +274,8 @@ async def replace_product_images(
         pi = ProductImage(
             product_id=product_id,
             variant_id=img.variant_id,
-            r2_url=img.r2_url,
+            storage_key=img.storage_key,
+            legacy_url=None if img.storage_key else img.r2_url,
             alt_text=img.alt_text,
             sort_order=img.sort_order if img.sort_order != 0 else idx,
         )

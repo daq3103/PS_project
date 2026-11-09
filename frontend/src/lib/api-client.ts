@@ -26,6 +26,7 @@ export type VariantDto = {
 };
 
 export type ProductImageOut = {
+  storage_key?: string | null;
   id: string;
   product_id: string;
   variant_id: string | null;
@@ -587,6 +588,12 @@ export const api = {
     apiFetch<ProductImageOut[]>(`/api/v1/products/${productId}/images`, {
       cache: "no-store",
     }),
+
+  adminUploadProductImage: (productId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return apiFetch<ProductImageOut>(`/api/v1/admin/products/${productId}/images/upload`, { method: "POST", body });
+  },
 
   adminUpdateProductImages: (productId: string, body: ProductImageUpdateIn[]) =>
     apiFetch<ProductImageOut[]>(`/api/v1/admin/products/${productId}/images`, {
@@ -1201,6 +1208,7 @@ export type VariantCreateIn = {
 };
 
 export type ProductImageUpdateIn = {
+  storage_key?: string | null;
   r2_url: string;
   alt_text?: string | null;
   variant_id?: string | null;

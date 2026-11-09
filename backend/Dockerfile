@@ -33,6 +33,7 @@ RUN pip install --no-cache-dir \
     "email-validator>=2.2.0" \
     "pyotp>=2.9.0" \
     "python-slugify>=8.0.0" \
+    "boto3>=1.35,<2" \
     "Pillow>=11.0.0" \
     "psutil>=6.1.0,<8"
 

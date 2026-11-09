@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
+const mediaOrigin = process.env.PUBLIC_MEDIA_BASE_URL ? new URL(process.env.PUBLIC_MEDIA_BASE_URL).origin : "";
+
 const nextConfig: NextConfig = {
   output: "standalone",
+  images: { remotePatterns: mediaOrigin ? [{ protocol: new URL(mediaOrigin).protocol.slice(0, -1) as "https" | "http", hostname: new URL(mediaOrigin).hostname, port: new URL(mediaOrigin).port }] : [] },
   experimental: {
     cpus: Math.max(1, Number(process.env.NEXT_BUILD_CPUS ?? "2")),
     webpackMemoryOptimizations: true,
@@ -36,7 +39,7 @@ const nextConfig: NextConfig = {
               "default-src 'self'; " +
               "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com; " +
               "style-src 'self' 'unsafe-inline' https://accounts.google.com; " +
-              "img-src 'self' data: https:; " +
+              `img-src 'self' data: https: ${mediaOrigin}; ` +
               "font-src 'self'; " +
               "connect-src 'self' https://challenges.cloudflare.com https://accounts.google.com; " +
               "frame-src https://challenges.cloudflare.com https://accounts.google.com; " +

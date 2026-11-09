@@ -55,6 +55,16 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://localhost"
     tz: str = "Asia/Ho_Chi_Minh"
 
+    storage_backend: Literal["local", "s3"] = "local"
+    r2_account_id: str = ""
+    s3_endpoint_url: str = ""
+    s3_region_name: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: SecretStr = SecretStr("")
+    s3_bucket_public: str = ""
+    s3_bucket_private: str = ""
+    public_media_base_url: str = ""
+
     community_upload_dir: str = "/app/data/community-uploads"
     max_community_upload_bytes: int = 5 * 1024 * 1024  # 5 MB
     community_enabled: bool = True

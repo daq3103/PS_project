@@ -795,6 +795,7 @@ function ImagesPanel({ product, onSaved }: { product: ProductDto; onSaved: () =>
   const [images, setImages] = useState<ProductImageUpdateIn[]>(
     (product.images ?? []).map((img, idx) => ({
       r2_url: img.r2_url,
+      storage_key: img.storage_key,
       alt_text: img.alt_text,
       variant_id: img.variant_id,
       sort_order: img.sort_order ?? idx,
@@ -825,10 +826,6 @@ function ImagesPanel({ product, onSaved }: { product: ProductDto; onSaved: () =>
     }
   }
 
-  function addImage() {
-    setImages([...images, { r2_url: "", alt_text: "", sort_order: images.length }]);
-  }
-
   function updateImage(idx: number, patch: Partial<ProductImageUpdateIn>) {
     const next = [...images];
     next[idx] = { ...next[idx], ...patch };
@@ -842,8 +839,21 @@ function ImagesPanel({ product, onSaved }: { product: ProductDto; onSaved: () =>
   return (
     <ValidatedForm onSubmit={save} className="space-y-4">
       <p className="text-sm text-ink-muted">
-        Dán liên kết đến hình ảnh để thêm ảnh cho sản phẩm.
+        Tải JPEG, PNG hoặc WebP, tối đa 5 MB mỗi ảnh. Ảnh tải lên được lưu ngay; dùng Lưu hình ảnh để cập nhật thứ tự và xóa.
       </p>
+      <input type="file" aria-label="Tải ảnh sản phẩm" accept="image/jpeg,image/png,image/webp" multiple disabled={saving}
+        onChange={async (event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          setSaving(true); setError("");
+          try {
+            for (const file of files) {
+              const uploaded = await api.adminUploadProductImage(product.id, file);
+              setImages(previous => [...previous, { ...uploaded }]);
+            }
+          } catch (err) { setError(err instanceof Error ? err.message : "Tải ảnh thất bại"); }
+          finally { setSaving(false); }
+        }} />
       {error && <p className="text-sm text-danger">{error}</p>}
       <div className="space-y-3">
         {images.map((img, idx) => (
@@ -857,7 +867,8 @@ function ImagesPanel({ product, onSaved }: { product: ProductDto; onSaved: () =>
             <div className="grid flex-1 gap-2 sm:grid-cols-2">
               <input
                 value={img.r2_url}
-                onChange={(e) => updateImage(idx, { r2_url: e.target.value })}
+                readOnly
+                aria-label="Đường dẫn ảnh"
                 placeholder="https://..."
                 className="rounded-sm border border-line bg-paper px-2 py-1.5 text-sm"
               />
@@ -888,13 +899,6 @@ function ImagesPanel({ product, onSaved }: { product: ProductDto; onSaved: () =>
         ))}
       </div>
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={addImage}
-          className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest hover:bg-forest/8"
-        >
-          + Thêm hình
-        </button>
         <button
           type="submit"
           disabled={saving}

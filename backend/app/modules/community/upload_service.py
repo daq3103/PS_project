@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
 from app.core.deps import has_staff_permission
+from app.core.storage import get_storage
 from app.models.community import CommunityPost, CommunityPostImage, CommunityUpload
 
 MAX_PIXELS = 20_000_000
@@ -73,8 +74,7 @@ async def process_and_save_upload(session, user_id, file):
         raise HTTPException(422, "Chỉ nhận JPEG, PNG hoặc WebP")
     data, width, height = await run_in_threadpool(transform_image, raw, file.content_type)
     key = secrets.token_urlsafe(24) + ".jpg"
-    path = get_image_path(key)
-    await run_in_threadpool(path.write_bytes, data)
+    await run_in_threadpool(get_storage().put, key, data)
     row = CommunityUpload(
         uploader_user_id=user_id,
         object_key=key,
@@ -89,7 +89,7 @@ async def process_and_save_upload(session, user_id, file):
     try:
         await session.flush()
     except Exception:
-        path.unlink(missing_ok=True)
+        await run_in_threadpool(get_storage().delete, key)
         raise
     return row
 

@@ -164,7 +164,7 @@ function readableApiError(detail: unknown, fallback: string): string {
 
 async function apiFetch<T>(
   path: string,
-  init?: RequestInit & { nextTags?: string[] },
+  init?: RequestInit & { nextTags?: string[]; revalidate?: number },
   retried = false,
 ): Promise<T> {
   const headers = new Headers(init?.headers);
@@ -184,10 +184,10 @@ async function apiFetch<T>(
     credentials: "include",
     cache: init?.cache,
     next: init?.nextTags
-      ? { revalidate: 60, tags: init.nextTags }
+      ? { revalidate: init.revalidate ?? 60, tags: init.nextTags }
       : init?.cache === "no-store"
         ? undefined
-        : { revalidate: 60 },
+        : { revalidate: init?.revalidate ?? 60 },
   });
 
   if (!retried && typeof window !== "undefined" && readCookie("session_present") &&
@@ -222,7 +222,10 @@ async function apiFetch<T>(
 
 const rescuePendingKeys = new Map<string,string>();
 async function rescueRequest<T>(path:string,body?:unknown,method="POST"):Promise<T>{
-  if(body===undefined)return apiFetch<T>(`/api/v1/${path}`,{cache:"no-store"});
+  if(body===undefined) {
+    const publicRead = /^(rescue\/animals(?:\/[^/?]+)?|rescue\/transparency)(?:\?|$)/.test(path);
+    return apiFetch<T>(`/api/v1/${path}`, publicRead ? {revalidate: 60} : {cache:"no-store"});
+  }
   const payload=JSON.stringify(body),scope=`${method}:${path}:${payload}`;
   const key=rescuePendingKeys.get(scope)??crypto.randomUUID();rescuePendingKeys.set(scope,key);
   const result=await apiFetch<T>(`/api/v1/${path}`,{method,body:payload,cache:"no-store",headers:{"Idempotency-Key":key}});
@@ -629,7 +632,7 @@ export const api = {
     }),
 
   // Community rescue
-  communityPetOptions: () => apiFetch<PetOptions>("/api/v1/community/pet-options", { cache: "no-store" }),
+  communityPetOptions: () => apiFetch<PetOptions>("/api/v1/community/pet-options", { revalidate: 3600 }),
   listCommunityPosts: (params?: {
     post_type?: "lost_pet" | "found_pet" | "adoption";
     province_id?: number;
@@ -659,13 +662,13 @@ export const api = {
     }
     const q = qs.toString();
     return apiFetch<{ items: CommunityPostPublicOut[]; next_cursor: string | null }>(`/api/v1/community/posts${q ? `?${q}` : ""}`, {
-      cache: "no-store",
+      revalidate: 30,
     });
   },
 
   getCommunityPost: (slug: string) =>
     apiFetch<CommunityPostPublicOut>(`/api/v1/community/posts/${encodeURIComponent(slug)}`, {
-      cache: "no-store",
+      revalidate: 30,
     }),
 
   revealCommunityContact: (slug: string) =>
@@ -769,8 +772,8 @@ export const api = {
       cache: "no-store",
     }),
 
-  communityConfig: () => apiFetch<{ enabled: boolean; turnstile_site_key: string }>("/api/v1/community/config", { cache: "no-store" }),
-  communityLocations: () => apiFetch<{ version: string; provinces: { id: number; name: string }[] }>("/api/v1/community/locations", { cache: "no-store" }),
+  communityConfig: () => apiFetch<{ enabled: boolean; turnstile_site_key: string }>("/api/v1/community/config", { revalidate: 300 }),
+  communityLocations: () => apiFetch<{ version: string; provinces: { id: number; name: string }[] }>("/api/v1/community/locations", { revalidate: 3600 }),
   getMyCommunityPost: (id: string) => apiFetch<CommunityPostOwnerOut>(`/api/v1/community/me/posts/${id}`, { cache: "no-store" }),
   applyForAdoption: (id: string, body: AdoptionInput, key: string) => apiFetch<AdoptionRequestOut>(`/api/v1/community/posts/${id}/adoption-requests`, {
     method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(body), cache: "no-store",

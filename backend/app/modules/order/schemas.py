@@ -9,7 +9,6 @@ from uuid import UUID
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.core.phone import valid_contact_phone
-
 from app.models.commerce import Order, OrderItem
 
 

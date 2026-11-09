@@ -1,0 +1,43 @@
+
+
+  █ THRESHOLDS
+
+    http_req_duration
+    ✓ 'p(95)<=2000' p(95)=17.05ms
+
+      {name:/search}
+      ✓ 'p(95)<=2000' p(95)=19.95ms
+
+      {name:/tram-cuu-ho}
+      ✓ 'p(95)<=2000' p(95)=18.79ms
+
+    http_req_failed
+    ✓ 'rate<=0.01' rate=0.00%
+
+    server_errors
+    ✓ 'rate<=0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS
+
+    CUSTOM
+    server_errors..................: 0.00%  0 out of 329385
+    statuses.......................: 329385 2722.15353/s
+
+    HTTP
+    http_req_duration..............: avg=3.1ms  min=86.02µs  med=442.23µs max=104.53ms p(90)=8.92ms  p(95)=17.05ms
+      { expected_response:true }...: avg=3.1ms  min=86.02µs  med=442.23µs max=104.53ms p(90)=8.92ms  p(95)=17.05ms
+      { name:/search }.............: avg=3.82ms min=132.71µs med=526.16µs max=92.75ms  p(90)=10.62ms p(95)=19.95ms
+      { name:/tram-cuu-ho }........: avg=3.45ms min=141.33µs med=528.18µs max=104.53ms p(90)=9.87ms  p(95)=18.79ms
+    http_req_failed................: 0.00%  0 out of 329385
+    http_reqs......................: 329385 2722.15353/s
+
+    EXECUTION
+    iteration_duration.............: avg=1.02s  min=1s       med=1s       max=1.33s    p(90)=1.07s   p(95)=1.12s
+    iterations.....................: 47055  388.879076/s
+    vus............................: 29     min=29          max=400
+    vus_max........................: 400    min=400         max=400
+
+    NETWORK
+    data_received..................: 6.9 GB 57 MB/s
+    data_sent......................: 26 MB  215 kB/s

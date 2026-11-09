@@ -1,0 +1,15 @@
+
+Running 10 tests using 1 worker
+
+  ✓   1 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › home loads (2.1s)
+  ✓   2 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › shop loads (3.6s)
+  ✓   3 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › search loads (3.7s)
+  ✓   4 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › cart loads (2.8s)
+  ✓   5 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › login loads (2.8s)
+  ✓   6 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › register loads (2.8s)
+  ✓   7 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › checkout loads (2.8s)
+  ✓   8 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › track-order loads (2.7s)
+  ✓   9 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › account loads (3.1s)
+  ✓  10 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › admin loads (3.5s)
+
+  10 passed (30.8s)

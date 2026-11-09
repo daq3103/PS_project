@@ -1,4 +1,4 @@
-from sqlalchemy import Integer, CheckConstraint
+from sqlalchemy import CheckConstraint, Integer
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 

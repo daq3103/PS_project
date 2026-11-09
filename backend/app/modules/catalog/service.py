@@ -7,8 +7,8 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.modules.admin.archive import visible
 from app.models.catalog import Category, Product, ProductImage, ProductVariant
+from app.modules.admin.archive import visible
 from app.modules.catalog.schemas import (
     CategoryCreate,
     CategoryUpdate,

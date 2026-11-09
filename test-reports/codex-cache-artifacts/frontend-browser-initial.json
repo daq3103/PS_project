@@ -1,0 +1,611 @@
+{
+  "config": {
+    "configFile": "/tmp/qa/cache.config.ts",
+    "rootDir": "/tmp/qa/tests",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "reporter": [
+      [
+        "list",
+        null
+      ],
+      [
+        "json",
+        {
+          "outputFile": "/artifacts/frontend-browser.json"
+        }
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "quiet": false,
+    "projects": [
+      {
+        "outputDir": "/tmp/browser-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "desktop",
+        "name": "desktop",
+        "testDir": "/tmp/qa/tests",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 60000
+      }
+    ],
+    "shard": null,
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.55.0",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "01-pages-responsive.spec.ts",
+      "file": "01-pages-responsive.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Main pages — load + console/network",
+          "file": "01-pages-responsive.spec.ts",
+          "line": 20,
+          "column": 6,
+          "specs": [
+            {
+              "title": "home loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[\"Failed to load resource: the server responded with a status of 404 (Not Found)\",\"Failed to load resource: the server responded with a status of 404 (Not Found)\",\"Failed to load resource: the server responded with a status of 404 (Not Found)\"]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[\"404 GET http://localhost/c/thuc-an-hat?_rsc=-qH36SX6z9MxQRLi\",\"404 GET http://localhost/c/phu-kien?_rsc=-qH36SX6z9MxQRLi\"]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2813,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:05.950Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[\"Failed to load resource: the server responded with a status of 404 (Not Found)\",\"Failed to load resource: the server responded with a status of 404 (Not Found)\",\"Failed to load resource: the server responded with a status of 404 (Not Found)\"]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[\"404 GET http://localhost/c/thuc-an-hat?_rsc=-qH36SX6z9MxQRLi\",\"404 GET http://localhost/c/phu-kien?_rsc=-qH36SX6z9MxQRLi\"]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-06222573e06aae890106",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "shop loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[\"Failed to load resource: the server responded with a status of 404 (Not Found)\",\"Failed to load resource: the server responded with a status of 404 (Not Found)\"]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[\"404 GET http://localhost/c/thuc-an-hat?_rsc=ONMudmlK5xQOX2CA\",\"404 GET http://localhost/c/phu-kien?_rsc=ONMudmlK5xQOX2CA\"]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2879,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:08.952Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[\"Failed to load resource: the server responded with a status of 404 (Not Found)\",\"Failed to load resource: the server responded with a status of 404 (Not Found)\"]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[\"404 GET http://localhost/c/thuc-an-hat?_rsc=ONMudmlK5xQOX2CA\",\"404 GET http://localhost/c/phu-kien?_rsc=ONMudmlK5xQOX2CA\"]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-503bd58388f7a57222ea",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "search loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2120,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:11.849Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-f3350c3343931d29bb3c",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "cart loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2792,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:13.988Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-e8b57c428de88f7fbf53",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "login loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2491,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:16.797Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-4b8a098938202e7af94b",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "register loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2451,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:19.299Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-0921ef83e772bfbfcd35",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "checkout loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3079,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:21.766Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-4967eda94a66d6de0e24",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "track-order loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2334,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:24.859Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-ff8165a5350d3946c363",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "account loads",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [
+                    {
+                      "type": "consoleErrors",
+                      "description": "[]"
+                    },
+                    {
+                      "type": "failedRequests",
+                      "description": "[]"
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1848,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:27.205Z",
+                      "annotations": [
+                        {
+                          "type": "consoleErrors",
+                          "description": "[]"
+                        },
+                        {
+                          "type": "failedRequests",
+                          "description": "[]"
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-5a8d9f2d891bb9d1f793",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            },
+            {
+              "title": "admin loads",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 60000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "desktop",
+                  "projectName": "desktop",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "timedOut",
+                      "duration": 60079,
+                      "error": {
+                        "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m",
+                        "stack": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                      },
+                      "errors": [
+                        {
+                          "message": "\u001b[31mTest timeout of 60000ms exceeded.\u001b[39m"
+                        },
+                        {
+                          "location": {
+                            "file": "/tmp/qa/tests/01-pages-responsive.spec.ts",
+                            "column": 18,
+                            "line": 30
+                          },
+                          "message": "Error: page.screenshot: Test timeout of 60000ms exceeded.\nCall log:\n\u001b[2m  - taking page screenshot\u001b[22m\n\u001b[2m  - waiting for fonts to load...\u001b[22m\n\u001b[2m  - fonts loaded\u001b[22m\n\n\n  28 |\n  29 |       const shotName = `${testInfo.project.name}-${p.name}.png`;\n> 30 |       await page.screenshot({\n     |                  ^\n  31 |         path: path.join(SHOT, shotName),\n  32 |         fullPage: true,\n  33 |       });\n    at /tmp/qa/tests/01-pages-responsive.spec.ts:30:18"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-09T16:53:29.069Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/tmp/browser-results/01-pages-responsive-Main-p-b8940-console-network-admin-loads-desktop/error-context.md"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "2db1695a189eec42ec60-eac8ceb0020fe49e9987",
+              "file": "01-pages-responsive.spec.ts",
+              "line": 22,
+              "column": 9
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-09T16:53:05.320Z",
+    "duration": 83937.947,
+    "expected": 9,
+    "skipped": 0,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}

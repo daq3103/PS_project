@@ -18,7 +18,7 @@ const fraunces = Fraunces({
   display: "swap",
 });
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export function generateMetadata(): Metadata { return {
   title: { default: `${BRAND.name} — Chăm sóc và kết nối thú cưng`, template: `%s | ${BRAND.name}` },

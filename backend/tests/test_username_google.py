@@ -1,13 +1,14 @@
 import os
 import uuid
+
 import httpx
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import select
 from test_community import sessions
+
 from app.core.database import get_db
 from app.models.user import User
-from app.modules.customer import google_auth, email_verification
+from app.modules.customer import email_verification, google_auth
 
 pytestmark = pytest.mark.skipif(not os.environ.get("COMMUNITY_TEST_DATABASE"), reason="Isolated database required")
 

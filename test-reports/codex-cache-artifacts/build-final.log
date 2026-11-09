@@ -1,0 +1,177 @@
+ Image ps_project-nextjs Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.19kB done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 956B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 1.2s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 121B done
+#4 DONE 0.0s
+
+#5 [deps 1/4] FROM docker.io/library/node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#5 resolve docker.io/library/node:22-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 2.57MB 0.0s done
+#6 DONE 0.0s
+
+#7 [deps 2/4] WORKDIR /app
+#7 CACHED
+
+#8 [deps 3/4] COPY package.json package-lock.json* ./
+#8 CACHED
+
+#9 [deps 4/4] RUN npm install
+#9 CACHED
+
+#10 [builder 3/5] COPY --from=deps /app/node_modules ./node_modules
+#10 CACHED
+
+#11 [builder 4/5] COPY . .
+#11 DONE 0.0s
+
+#12 [builder 5/5] RUN npm run build
+#12 0.367
+#12 0.367 > pethome-frontend@0.2.0 build
+#12 0.367 > next build
+#12 0.367
+#12 1.121    ▲ Next.js 15.5.28
+#12 1.121    - Experiments (use with caution):
+#12 1.121      · cpus: 2
+#12 1.121      ✓ webpackMemoryOptimizations
+#12 1.121
+#12 1.161    Creating an optimized production build ...
+#12 14.82  ✓ Compiled successfully in 11.2s
+#12 14.82    Linting and checking validity of types ...
+#12 18.92
+#12 18.92 ./src/app/(admin)/admin/community/page.tsx
+#12 18.92 78:60  Warning: The ref value 'requestId.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'requestId.current' to a variable inside the effect, and use that variable in the cleanup function.  react-hooks/exhaustive-deps
+#12 18.92
+#12 18.92 info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules
+#12 22.52    Collecting page data ...
+#12 24.51    Generating static pages (0/13) ...
+#12 25.12    Generating static pages (3/13)
+#12 25.12    Generating static pages (6/13)
+#12 25.18    Generating static pages (9/13)
+#12 25.25  ✓ Generating static pages (13/13)
+#12 26.10    Finalizing page optimization ...
+#12 26.10    Collecting build traces ...
+#12 40.34
+#12 40.34 Route (app)                                 Size  First Load JS  Revalidate  Expire
+#12 40.34 ┌ ○ /                                     2.1 kB         119 kB          1m      1y
+#12 40.34 ├ ○ /_not-found                            170 B         103 kB          1m      1y
+#12 40.34 ├ ƒ /account                             1.15 kB         112 kB
+#12 40.34 ├ ƒ /account/addresses                   2.17 kB         113 kB
+#12 40.34 ├ ƒ /account/adoption-requests           1.66 kB         113 kB
+#12 40.34 ├ ƒ /account/community                   2.38 kB         114 kB
+#12 40.34 ├ ƒ /account/community/[id]              1.51 kB         113 kB
+#12 40.34 ├ ƒ /account/community/[id]/edit           132 B         119 kB
+#12 40.34 ├ ƒ /account/orders                      2.03 kB         113 kB
+#12 40.34 ├ ƒ /account/profile                      3.1 kB         114 kB
+#12 40.34 ├ ƒ /account/rescue                      6.47 kB         118 kB
+#12 40.34 ├ ƒ /account/support                       132 B         115 kB
+#12 40.34 ├ ƒ /admin                               4.81 kB         116 kB
+#12 40.34 ├ ƒ /admin/analytics                     6.59 kB         114 kB
+#12 40.34 ├ ƒ /admin/categories                    4.38 kB         116 kB
+#12 40.34 ├ ƒ /admin/community                      7.1 kB         124 kB
+#12 40.34 ├ ƒ /admin/community/[id]/edit             130 B         119 kB
+#12 40.34 ├ ƒ /admin/community/adoptions           2.75 kB         114 kB
+#12 40.34 ├ ƒ /admin/community/metrics             1.51 kB         113 kB
+#12 40.34 ├ ƒ /admin/community/new                   131 B         119 kB
+#12 40.34 ├ ƒ /admin/community/reports             2.02 kB         113 kB
+#12 40.34 ├ ƒ /admin/inventory-lots                7.32 kB         115 kB
+#12 40.34 ├ ƒ /admin/operations                       2 kB         110 kB
+#12 40.34 ├ ƒ /admin/orders                        8.79 kB         117 kB
+#12 40.34 ├ ƒ /admin/products                      9.64 kB         121 kB
+#12 40.34 ├ ƒ /admin/promotions                       6 kB         114 kB
+#12 40.34 ├ ƒ /admin/reports                       5.14 kB         116 kB
+#12 40.34 ├ ƒ /admin/rescue                        8.44 kB         120 kB
+#12 40.34 ├ ƒ /admin/rescue/activity               3.47 kB         111 kB
+#12 40.34 ├ ƒ /admin/rescue/audit                  1.09 kB         109 kB
+#12 40.34 ├ ƒ /admin/rescue/coordination           7.68 kB         119 kB
+#12 40.34 ├ ƒ /admin/rescue/finance                7.62 kB         115 kB
+#12 40.34 ├ ƒ /admin/reviews                       3.39 kB         111 kB
+#12 40.34 ├ ƒ /admin/settings                      1.83 kB         110 kB
+#12 40.34 ├ ƒ /admin/shop                          2.74 kB         114 kB
+#12 40.34 ├ ƒ /admin/shop/insights                 5.59 kB         113 kB
+#12 40.34 ├ ƒ /admin/shop/menu                     3.24 kB         111 kB
+#12 40.34 ├ ƒ /admin/staff                         3.42 kB         111 kB
+#12 40.34 ├ ƒ /admin/support                         132 B         115 kB
+#12 40.34 ├ ƒ /api/proxy/[...path]                   170 B         103 kB
+#12 40.34 ├ ƒ /api/revalidate                        170 B         103 kB
+#12 40.34 ├ ● /c/[category_slug]                     187 B         112 kB
+#12 40.34 ├ ƒ /cart                                 3.3 kB         120 kB
+#12 40.34 ├ ƒ /catalog-filter/[category_slug]        187 B         112 kB
+#12 40.34 ├ ƒ /checkout                             3.3 kB         115 kB
+#12 40.34 ├ ƒ /forgot-password                      3.4 kB         115 kB
+#12 40.34 ├ ƒ /login                               3.06 kB         114 kB
+#12 40.34 ├ ƒ /p/[product_slug]                    2.03 kB         118 kB
+#12 40.34 ├ ƒ /register                            3.06 kB         114 kB
+#12 40.34 ├ ƒ /reset-password                      1.47 kB         113 kB
+#12 40.34 ├ ƒ /robots.txt                            170 B         103 kB
+#12 40.34 ├ ƒ /search                                187 B         112 kB
+#12 40.34 ├ ○ /shop                                  187 B         112 kB          1m      1y
+#12 40.34 ├ ƒ /sitemap.xml                           170 B         103 kB
+#12 40.34 ├ ƒ /track-order                         3.93 kB         115 kB
+#12 40.34 ├ ƒ /tram-cuu-ho                         3.71 kB         115 kB
+#12 40.34 ├ ● /tram-cuu-ho/[slug]                  4.19 kB         121 kB
+#12 40.34 ├ ○ /tram-cuu-ho/bao-tin                 4.72 kB         113 kB          1m      1y
+#12 40.34 ├ ● /tram-cuu-ho/be/[slug]                 844 B         112 kB
+#12 40.34 ├ ƒ /tram-cuu-ho/cac-be                    169 B         106 kB
+#12 40.34 ├ ƒ /tram-cuu-ho/dang-tin                  131 B         119 kB
+#12 40.34 ├ ○ /tram-cuu-ho/dong-hanh               2.85 kB         114 kB          1m      1y
+#12 40.34 ├ ○ /tram-cuu-ho/minh-bach                 662 B         109 kB          1m      1y
+#12 40.34 └ ○ /tram-cuu-ho/ung-ho                  2.85 kB         114 kB          1m      1y
+#12 40.34 + First Load JS shared by all             103 kB
+#12 40.34   ├ chunks/1255-dc3ddf72a1dc71a7.js      46.6 kB
+#12 40.34   ├ chunks/4bd1b696-f785427dddbba9fb.js  54.2 kB
+#12 40.34   └ other shared chunks (total)          1.93 kB
+#12 40.34
+#12 40.34
+#12 40.34 ƒ Middleware                             34.1 kB
+#12 40.34
+#12 40.34 ○  (Static)   prerendered as static content
+#12 40.34 ●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+#12 40.34 ƒ  (Dynamic)  server-rendered on demand
+#12 40.34
+#12 40.40 npm notice
+#12 40.40 npm notice New major version of npm available! 10.9.9 -> 12.2.2
+#12 40.40 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.2
+#12 40.40 npm notice To update run: npm install -g npm@12.2.2
+#12 40.40 npm notice
+#12 DONE 40.5s
+
+#13 [runner 3/6] RUN apk add --no-cache tzdata     && cp /usr/share/zoneinfo/Asia/Ho_Chi_Minh /etc/localtime     && echo Asia/Ho_Chi_Minh > /etc/timezone
+#13 CACHED
+
+#14 [runner 4/6] COPY --from=builder /app/public ./public
+#14 CACHED
+
+#15 [runner 5/6] COPY --from=builder /app/.next/standalone ./
+#15 DONE 0.2s
+
+#16 [runner 6/6] COPY --from=builder /app/.next/static ./.next/static
+#16 DONE 0.0s
+
+#17 exporting to image
+#17 exporting layers
+#17 exporting layers 2.6s done
+#17 exporting manifest sha256:5ae4987f84d47d515d692723d87f19e6d7da336e46ae85edfbea98e548ba36a5 done
+#17 exporting config sha256:97fca2894da3cd4d0f9120278556dd6a3bae65bb05f1247528ac4deca61d5d84 done
+#17 exporting attestation manifest sha256:56eb9f61fac5c6e1e4eaa7aed4538274f844fed16be04acc458e282e4fc53098 done
+#17 exporting manifest list sha256:b47c7ec4bdd094c17d172da9e704bec575d36eb97ba0a1e5d1c9aebca0c9aa1e done
+#17 naming to docker.io/library/ps_project-nextjs:latest done
+#17 unpacking to docker.io/library/ps_project-nextjs:latest
+#17 unpacking to docker.io/library/ps_project-nextjs:latest 0.5s done
+#17 DONE 3.1s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ Image ps_project-nextjs Built

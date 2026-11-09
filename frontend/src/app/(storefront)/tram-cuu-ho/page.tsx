@@ -3,7 +3,7 @@ import { api } from "@/lib/api-client";
 import { PostCard } from "@/components/community/PostCard";
 import { FeedFilters } from "@/components/community/FeedFilters";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 const titles: Record<string, string> = { lost_pet: "Tìm thú cưng thất lạc", found_pet: "Tìm chủ cho bé", adoption: "Tìm một mái ấm" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

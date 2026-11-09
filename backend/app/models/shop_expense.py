@@ -1,9 +1,11 @@
 """Recorded Shop operating costs; corrections remain auditable."""
 import uuid
 from datetime import date, datetime
+
 from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
+
 from app.core.database import Base
 
 

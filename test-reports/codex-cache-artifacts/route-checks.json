@@ -1,0 +1,86 @@
+[
+  {
+    "path": "http://localhost:3000/",
+    "status": 200,
+    "nginx": null,
+    "next": "HIT",
+    "control": "s-maxage=60, stale-while-revalidate=31535940"
+  },
+  {
+    "path": "http://localhost:3000/",
+    "status": 200,
+    "nginx": null,
+    "next": "HIT",
+    "control": "s-maxage=60, stale-while-revalidate=31535940"
+  },
+  {
+    "path": "http://localhost:3000/shop",
+    "status": 200,
+    "nginx": null,
+    "next": "HIT",
+    "control": "s-maxage=60, stale-while-revalidate=31535940"
+  },
+  {
+    "path": "http://localhost:3000/shop",
+    "status": 200,
+    "nginx": null,
+    "next": "HIT",
+    "control": "s-maxage=60, stale-while-revalidate=31535940"
+  },
+  {
+    "path": "http://localhost/healthz",
+    "status": 200,
+    "nginx": null,
+    "next": null,
+    "control": null
+  },
+  {
+    "path": "http://localhost/healthz",
+    "status": 200,
+    "nginx": null,
+    "next": null,
+    "control": null
+  },
+  {
+    "path": "http://localhost/readyz",
+    "status": 200,
+    "nginx": null,
+    "next": null,
+    "control": null
+  },
+  {
+    "path": "http://localhost/readyz",
+    "status": 200,
+    "nginx": null,
+    "next": null,
+    "control": null
+  },
+  {
+    "path": "http://localhost/c/cache-missing",
+    "status": 404,
+    "nginx": "MISS",
+    "next": "MISS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "http://localhost/c/cache-missing",
+    "status": 404,
+    "nginx": "MISS",
+    "next": "HIT",
+    "control": "private, no-store"
+  },
+  {
+    "path": "http://localhost/c/cache-missing?q=cache_probe",
+    "status": 404,
+    "nginx": "MISS",
+    "next": null,
+    "control": "private, no-store"
+  },
+  {
+    "path": "http://localhost/c/cache-missing?q=cache_probe",
+    "status": 404,
+    "nginx": "MISS",
+    "next": null,
+    "control": "private, no-store"
+  }
+]

@@ -1,0 +1,56 @@
+[
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/shop",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/search?q=cache_final",
+    "status": 200,
+    "cache": "MISS",
+    "control": "public, max-age=0, s-maxage=45, must-revalidate"
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/login",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/cart",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/admin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/healthz",
+    "status": 200,
+    "cache": null,
+    "control": null
+  },
+  {
+    "path": "/readyz",
+    "status": 200,
+    "cache": null,
+    "control": null
+  }
+]

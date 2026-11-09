@@ -15,7 +15,8 @@ from fastapi import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import require_platform_manager, require_shop_staff as require_staff_user
+from app.core.deps import require_platform_manager
+from app.core.deps import require_shop_staff as require_staff_user
 from app.models.catalog import Category
 from app.models.user import User
 from app.modules.catalog import service

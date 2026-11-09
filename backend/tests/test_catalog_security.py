@@ -1,21 +1,22 @@
+import json
 import os
 import uuid
-import json
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
-import pytest
 import pyotp
+import pytest
 from fastapi import HTTPException
-from types import SimpleNamespace
 from test_community import sessions
+
 from app.core.database import get_db
-from app.core.security import create_access_token, hash_token
 from app.core.encryption import encrypt_secret
-from app.models.user import User
+from app.core.security import create_access_token, hash_token
 from app.models.catalog import Category, Product
-from app.modules.order.checkout import checkout
+from app.models.user import User
 from app.modules.customer.auth_service import issue_session
+from app.modules.order.checkout import checkout
 from app.modules.order.schemas import CheckoutRequest
 
 pytestmark = pytest.mark.skipif(not os.environ.get("COMMUNITY_TEST_DATABASE"), reason="isolated database required")
@@ -29,7 +30,8 @@ async def test_public_catalog_and_totp():
         owner = User(full_name="Security QA", role="owner", is_active=True, totp_enabled=True, totp_secret_encrypted=encrypt_secret(secret))
         cat = Category(name="Security QA", slug=uuid.uuid4().hex, is_active=True)
         hidden = Category(name="Hidden", slug=uuid.uuid4().hex, is_active=False)
-        db.add_all([owner, cat, hidden]); await db.flush()
+        db.add_all([owner, cat, hidden])
+        await db.flush()
         products = [Product(name="QA", slug=uuid.uuid4().hex, category_id=c.id, status=s, pet_type="both", has_expiry=False) for c, s in [(cat,"draft"),(cat,"active"),(hidden,"active")]]
         db.add_all(products)
         tokens = await issue_session(db, owner, mfa_verified=True)
@@ -64,18 +66,21 @@ async def test_public_catalog_and_totp():
 
 @pytest.mark.asyncio
 async def test_checkout_retry_owner_and_payload():
-    from app.modules.order.schemas import OrderOut
     from unittest.mock import patch
+
+    from app.modules.order.schemas import OrderOut
     body = CheckoutRequest(idempotency_key="qa-request-key", customer_name="QA", customer_phone="0900000000", shipping_address={}, payment_method="cod")
     digest = hash_token(json.dumps(body.model_dump(mode="json", exclude={"quote_id"}), sort_keys=True, separators=(",", ":")))
     owner = uuid.uuid4()
     existing = SimpleNamespace(id=uuid.uuid4(), user_id=owner, guest_token_hash=None, request_hash=digest)
-    db = AsyncMock(); db.scalar.return_value = existing
+    db = AsyncMock()
+    db.scalar.return_value = existing
     for user_id, guest in [(uuid.uuid4(),None),(None,"other-guest")]:
         with pytest.raises(HTTPException) as exc:
             await checkout(db, user_id=user_id, guest_token=guest, body=body)
         assert exc.value.status_code == 409
-    existing.user_id=None; existing.guest_token_hash=hash_token("guest-one")
+    existing.user_id=None
+    existing.guest_token_hash=hash_token("guest-one")
     with pytest.raises(HTTPException):
         await checkout(db, user_id=None, guest_token="guest-two", body=body)
     existing.user_id=owner

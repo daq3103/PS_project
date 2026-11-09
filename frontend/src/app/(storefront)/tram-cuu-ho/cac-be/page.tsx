@@ -2,7 +2,7 @@ import Link from "next/link";
 import { api } from "@/lib/api-client";
 import { RESCUE_CONFIG } from "@/config/rescue";
 import type { RescueAnimal } from "@/lib/rescue-types";
-export const dynamic="force-dynamic";
+export const revalidate = 60;
 export default async function AnimalsPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params=await searchParams;
   const offset=Math.max(0,Number(params.offset)||0);

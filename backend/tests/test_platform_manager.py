@@ -6,8 +6,11 @@ import pytest
 from fastapi import HTTPException
 
 from app.core.deps import (
-    STAFF_PERMISSIONS, get_current_user, has_staff_permission,
-    require_owner, require_platform_manager,
+    STAFF_PERMISSIONS,
+    get_current_user,
+    has_staff_permission,
+    require_owner,
+    require_platform_manager,
 )
 
 
@@ -60,8 +63,9 @@ async def test_platform_manager_cannot_read_or_change_staff_via_api():
 
 
 def test_assignable_permission_is_explicit_and_validated():
-    from app.modules.admin.staff_router import StaffPermissionsIn
     from pydantic import ValidationError
+
+    from app.modules.admin.staff_router import StaffPermissionsIn
 
     assert StaffPermissionsIn(permissions=sorted(STAFF_PERMISSIONS)).permissions == sorted(STAFF_PERMISSIONS)
     for permissions in [["owner"], ["platform_manage", "platform_manage"], ["manage_staff"]]:

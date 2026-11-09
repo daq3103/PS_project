@@ -1,0 +1,40 @@
+
+Running 10 tests using 1 worker
+
+  ✓   1 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › home loads (2.8s)
+  ✓   2 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › shop loads (2.9s)
+  ✓   3 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › search loads (2.1s)
+  ✓   4 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › cart loads (2.8s)
+  ✓   5 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › login loads (2.5s)
+  ✓   6 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › register loads (2.5s)
+  ✓   7 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › checkout loads (3.1s)
+  ✓   8 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › track-order loads (2.3s)
+  ✓   9 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › account loads (1.8s)
+  ✘  10 [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › admin loads (1.0m)
+
+
+  1) [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › admin loads
+
+    [31mTest timeout of 60000ms exceeded.[39m
+
+    Error: page.screenshot: Test timeout of 60000ms exceeded.
+    Call log:
+    [2m  - taking page screenshot[22m
+    [2m  - waiting for fonts to load...[22m
+    [2m  - fonts loaded[22m
+
+
+      28 |
+      29 |       const shotName = `${testInfo.project.name}-${p.name}.png`;
+    > 30 |       await page.screenshot({
+         |                  ^
+      31 |         path: path.join(SHOT, shotName),
+      32 |         fullPage: true,
+      33 |       });
+        at /tmp/qa/tests/01-pages-responsive.spec.ts:30:18
+
+    Error Context: ../browser-results/01-pages-responsive-Main-p-b8940-console-network-admin-loads-desktop/error-context.md
+
+  1 failed
+    [desktop] › tests/01-pages-responsive.spec.ts:22:9 › Main pages — load + console/network › admin loads
+  9 passed (1.4m)

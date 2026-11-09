@@ -1,18 +1,20 @@
 """Set a recovery email only after proving mailbox ownership."""
-import secrets
 import hmac
+import secrets
 from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.core.database import get_db
 from app.core.deps import get_current_user_optional
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import hash_token
-from app.models.user import User, PasswordResetToken
-from app.modules.customer.schemas import PasswordResetRequest, PasswordResetCodeVerify
+from app.models.user import PasswordResetToken, User
 from app.modules.customer import password_reset as recovery
+from app.modules.customer.schemas import PasswordResetCodeVerify, PasswordResetRequest
 
 router = APIRouter()
 

@@ -1,0 +1,7 @@
+{
+  "host_cpu_peak_percent": 35.64,
+  "host_ram_peak_percent": 30.64,
+  "window_p95_peak_ms": 78.859573,
+  "samples": 96,
+  "restart_or_oom": false
+}

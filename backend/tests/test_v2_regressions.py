@@ -1,14 +1,16 @@
 import os
 import uuid
-from datetime import datetime, UTC, timedelta
+from datetime import UTC, datetime, timedelta
+
 import httpx
 import pytest
 import pytest_asyncio
-from sqlalchemy import select, func
+from sqlalchemy import func, select
+
 from app.core.database import AsyncSessionLocal
-from app.models.user import User
 from app.models.commerce import Order
 from app.models.inventory import StockMovement
+from app.models.user import User
 from app.modules.customer.auth_service import issue_session
 
 pytestmark = pytest.mark.skipif(not os.environ.get("PETHOME_V2_TEST_DATABASE"), reason="requires disposable test DB")
@@ -18,10 +20,11 @@ pytestmark = pytest.mark.skipif(not os.environ.get("PETHOME_V2_TEST_DATABASE"), 
 async def close_database_pool():
     # These integration tests assert whole-list results: start with empty tables.
     # Guard against ever truncating an application database.
-    from app.core.config import get_settings
-    from app.core.database import Base, engine
     from sqlalchemy import text
     from sqlalchemy.engine import make_url
+
+    from app.core.config import get_settings
+    from app.core.database import Base, engine
     name = os.environ["PETHOME_V2_TEST_DATABASE"]
     assert name.startswith("codex_test_") or name.startswith("pethome_v2_test_")
     assert make_url(get_settings().database_url).database == name
@@ -37,7 +40,8 @@ async def close_database_pool():
 async def account(permissions):
     async with AsyncSessionLocal() as db:
         user = User(full_name="V2 QA", role="warehouse_staff", staff_permissions=permissions)
-        db.add(user); await db.flush()
+        db.add(user)
+        await db.flush()
         tokens = await issue_session(db, user)
         await db.commit()
         return user.id, {"Authorization": "Bearer " + tokens["access_token"]}
@@ -53,10 +57,11 @@ async def test_guest_cannot_add_to_cart():
 
 @pytest.mark.asyncio
 async def test_qa_handoff_phone_and_support_queue():
-    from app.main import app
-    from app.modules.order.schemas import CheckoutRequest
-    from app.modules.customer.schemas import ProfileUpdateIn
     from pydantic import ValidationError
+
+    from app.main import app
+    from app.modules.customer.schemas import ProfileUpdateIn
+    from app.modules.order.schemas import CheckoutRequest
 
     common = {"idempotency_key": "qa-handoff-phone", "customer_name": "QA",
               "shipping_address": {"full_address": "12 Đường Hoa, Thành phố Hồ Chí Minh"},
@@ -122,7 +127,8 @@ async def test_catalog_first_save_and_archive_preserves_stock_history():
         assert cid not in {r["id"] for r in (await client.get("/api/v1/categories")).json()}
         product = await client.post("/api/v1/products", json={"category_id":cid,"name":"Sản phẩm V2", "slug":"product-"+suffix,"pet_type":"both","status":"draft","variants":[{"sku":"V2-"+suffix,"title":"1 túi","options":{"unit":"túi"},"price":10000,"weight_grams":100}]})
         assert product.status_code == 201, product.text
-        pid = product.json()["id"]; vid=product.json()["variants"][0]["id"]
+        pid = product.json()["id"]
+        vid=product.json()["variants"][0]["id"]
         assert product.json()["variants"][0]["options"]["unit"] == "túi"
         saved = await client.patch("/api/v1/products/"+pid, json={"name":"Đã sửa ngay lần đầu","status":"active"})
         assert saved.status_code == 200 and saved.json()["name"] == "Đã sửa ngay lần đầu", saved.text
@@ -168,7 +174,8 @@ async def test_order_commit_reporting_and_archive_guards():
         orders=[]
         for state,amount in [("pending",10000),("delivered",30000),("cancelled",20000)]:
             row=Order(order_code=uuid.uuid4().hex[:10].upper(), idempotency_key=uuid.uuid4().hex, user_id=user_id, customer_name="V2 QA",customer_phone="0901234567",shipping_address={}, status=state,payment_method="cod",payment_status="unpaid",subtotal_amount=amount,total_amount=amount,shipping_fee=0,discount_amount=0,created_at=datetime(2026,11,3,17,0,tzinfo=UTC))
-            db.add(row); orders.append(row)
+            db.add(row)
+            orders.append(row)
         await db.commit()
     pending, delivered, cancelled = orders
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://test",headers=headers) as client:
@@ -213,7 +220,8 @@ async def test_order_work_queue_and_manual_cod_receipt():
                 customer_name="COD QA", customer_phone="0901234567", shipping_address={},
                 status=state, payment_method="cod", payment_status="unpaid",
                 subtotal_amount=25000, total_amount=25000)
-            db.add(row); orders.append(row)
+            db.add(row)
+            orders.append(row)
         await db.commit()
     later, immediate, unpaid_delivered, cancelled = orders
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test", headers=headers) as client:
@@ -288,17 +296,23 @@ async def test_rejected_review_is_gone_on_the_next_request():
     user_id, headers = await account(["platform_manage"])
     async with AsyncSessionLocal() as db:
         category=Category(name="Review QA",slug=uuid.uuid4().hex)
-        db.add(category); await db.flush()
+        db.add(category)
+        await db.flush()
         product=Product(category_id=category.id,name="Review QA",slug=uuid.uuid4().hex,pet_type="cat",status="draft")
-        db.add(product); await db.flush()
+        db.add(product)
+        await db.flush()
         variant=ProductVariant(product_id=product.id,sku=uuid.uuid4().hex,title="QA",price=10000,weight_grams=100)
         db.add(variant)
         order=Order(order_code=uuid.uuid4().hex[:10].upper(),idempotency_key=uuid.uuid4().hex,user_id=user_id,customer_name="Review QA",customer_phone="0901234567",shipping_address={},status="delivered",payment_method="cod",payment_status="unpaid",subtotal_amount=10000,total_amount=10000)
-        db.add(order); await db.flush()
+        db.add(order)
+        await db.flush()
         item=OrderItem(order_id=order.id,product_id=product.id,variant_id=variant.id,product_name_snapshot="Review QA",variant_title_snapshot="QA",sku_snapshot=variant.sku,weight_grams_snapshot=100,qty=1,unit_price=10000,line_total=10000)
-        db.add(item); await db.flush()
+        db.add(item)
+        await db.flush()
         review=Review(product_id=product.id,order_item_id=item.id,user_id=user_id,reviewer_name="Review QA",rating=5,is_approved=False)
-        db.add(review); await db.commit(); review_id=str(review.id)
+        db.add(review)
+        await db.commit()
+        review_id=str(review.id)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://test",headers=headers) as client:
         response=await client.post(f"/api/v1/admin/reviews/{review_id}/approve",json={"approve":False})
         assert response.status_code==200,response.text

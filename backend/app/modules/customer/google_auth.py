@@ -7,12 +7,12 @@ from google.auth.exceptions import GoogleAuthError
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2.id_token import verify_oauth2_token
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
-from app.core.cookies import set_auth_cookies, clear_guest_cookie
+from app.core.cookies import clear_guest_cookie, set_auth_cookies
 from app.core.database import get_db
 from app.core.deps import get_current_user_optional
 from app.core.encryption import decrypt_secret_str
@@ -20,7 +20,7 @@ from app.core.rate_limit import client_ip, enforce_rate_limit
 from app.models.user import User
 from app.modules.cart import service as cart_service
 from app.modules.customer import auth_service
-from app.modules.customer.schemas import GoogleLoginRequest, UserOut, LoginChallengeOut
+from app.modules.customer.schemas import GoogleLoginRequest, LoginChallengeOut, UserOut
 
 router = APIRouter()
 

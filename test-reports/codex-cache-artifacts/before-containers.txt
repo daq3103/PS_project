@@ -1,0 +1,7 @@
+/ps_project-nextjs-1 70ce4037f61bb1b7da5f7eec01e31bfa26336758cda5c7ea208e27a7da0f924e 0 false
+/ps_project-nginx-1 73b77c3561b0f73390a124f9b7cc103528617bcc319647950dc96a246c3c6aeb 0 false
+/ps_project-fastapi-api-1 3c1db3db074193bc256bf4788a266e7d7391fc1ab29c1013f1005945df20008a 0 false
+/ps_project-fastapi-worker-1 bea8518d0d2cf9586de414a6ecc90025de68d40fdf604fd805ecd226609c4817 0 false
+/ps_project-postgres-1 2d61820d58e2ad917709a076786fc939ab86f5c4a10f6d398b3ccee2adc467f2 0 false
+/ps_project-redis-cache-1 8fb36d4dd9cb84c6d0f0134864dc08b19a30afc066913768886cac3ebe34db55 0 false
+/ps_project-redis-queue-1 4a0646a3a34b42c5f531573e14e32adc9bcf2eaebee5e4056a09279ff4633bb6 0 false

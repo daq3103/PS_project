@@ -6,13 +6,12 @@ from contextlib import asynccontextmanager
 import httpx
 import pyotp
 import pytest
-from sqlalchemy import select
 from test_community import sessions
 
 from app.core.database import get_db
 from app.core.encryption import encrypt_secret
 from app.core.security import create_access_token, hash_password
-from app.models.user import RefreshToken, User
+from app.models.user import User
 
 pytestmark = pytest.mark.skipif(not os.environ.get("COMMUNITY_TEST_DATABASE"), reason="isolated database required")
 PASSWORD = "qa-password-only-123"
@@ -21,8 +20,8 @@ PASSWORD = "qa-password-only-123"
 @asynccontextmanager
 async def environment(monkeypatch, *, enabled=True):
     from app.main import app
-    from app.modules.customer import router as auth_router
     from app.modules.admin import router as admin_router
+    from app.modules.customer import router as auth_router
     async def no_limit(**kwargs):
         pass
     monkeypatch.setattr(auth_router, "enforce_rate_limit", no_limit)
@@ -33,7 +32,8 @@ async def environment(monkeypatch, *, enabled=True):
         owner = User(full_name="Session QA", email=f"session-{uuid.uuid4().hex}@example.com", role="owner", is_active=True,
                      password_hash=hash_password(PASSWORD), totp_enabled=enabled,
                      totp_secret_encrypted=encrypt_secret(secret) if enabled else None)
-        db.add(owner); await db.commit()
+        db.add(owner)
+        await db.commit()
     async def database():
         async with factory() as db:
             yield db
@@ -65,7 +65,7 @@ async def test_owner_login_verify_once_refresh_logout_and_old_session(monkeypatc
         assert signed.status_code == 200 and signed.json()["role"] == "owner"
         assert (await client.get("/api/v1/auth/me")).json()["admin_verified"] is True
         # Repeated writes use the verified session; there is no per-operation OTP.
-        for index in range(2):
+        for _index in range(2):
             result = await client.post("/api/v1/categories", json={"name":"QA","slug":uuid.uuid4().hex}, headers=csrf(client))
             assert result.status_code == 201, result.text
         old_access = client.cookies.get("access_token")
@@ -105,7 +105,8 @@ async def test_staff_without_mfa_can_moderate_but_not_assign_permissions(monkeyp
         async with factory() as db:
             support = User(full_name="Support QA", email=f"staff-{uuid.uuid4().hex}@example.com", password_hash=hash_password(PASSWORD), role="cskh_staff", staff_permissions=["customer_support", "rescue_manage"], is_active=True, totp_enabled=False)
             warehouse = User(full_name="Warehouse QA", email=f"warehouse-{uuid.uuid4().hex}@example.com", password_hash=hash_password(PASSWORD), role="warehouse_staff", staff_permissions=["warehouse"], is_active=True, totp_enabled=False)
-            db.add_all([support,warehouse]); await db.commit()
+            db.add_all([support,warehouse])
+            await db.commit()
         for staff, expected in [(support,404),(warehouse,403)]:
             client.cookies.clear()
             result = await client.post("/api/v1/auth/login", json={"email":staff.email,"password":PASSWORD})

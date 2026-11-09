@@ -15,6 +15,7 @@ services:
       - "80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/public-frontend.conf:/etc/nginx/public-frontend.conf:ro
     environment:
       <<: *tz
     depends_on:
@@ -27,6 +28,11 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      network: host
+      args:
+        SITE_URL: ${SITE_URL:-}
+        SEO_ALLOW_INDEXING: ${SEO_ALLOW_INDEXING:-false}
+        INTERNAL_API_URL: http://127.0.0.1:8000
     restart: always
     environment:
       <<: *tz

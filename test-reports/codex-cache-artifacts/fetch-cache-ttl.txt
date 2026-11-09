@@ -1,0 +1,10 @@
+/api/v1/products 60
+/api/v1/products 60
+/api/v1/categories 60
+/api/v1/community/posts 30
+/api/v1/community/locations 3600
+/api/v1/community/pet-options 3600
+/api/v1/products 60
+/api/v1/products 60
+/api/v1/community/config 300
+/api/v1/products 60

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import logging
-import pyotp
 
+import pyotp
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,21 +14,23 @@ from app.core.cookies import (
     set_guest_cookie,
 )
 from app.core.database import get_db
-from app.core.encryption import decrypt_secret_str
 from app.core.deps import get_current_user_optional
+from app.core.encryption import decrypt_secret_str
 from app.core.rate_limit import client_ip, enforce_rate_limit
 from app.core.security import new_csrf_token, new_guest_token
 from app.models.user import User
 from app.modules.cart import service as cart_service
 from app.modules.customer import auth_service, password_reset
+from app.modules.customer.email_verification import router as email_router
+from app.modules.customer.google_auth import router as google_router
 from app.modules.customer.schemas import (
     AuthMeOut,
-    LoginRequest,
     LoginChallengeOut,
+    LoginRequest,
     PasswordResetAvailability,
-    PasswordResetConfirm,
-    PasswordResetCodeVerify,
     PasswordResetCodeVerified,
+    PasswordResetCodeVerify,
+    PasswordResetConfirm,
     PasswordResetRequest,
     ProfileUpdateIn,
     RegisterRequest,
@@ -36,9 +38,9 @@ from app.modules.customer.schemas import (
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
-from app.modules.customer.google_auth import router as google_router
+
 router.include_router(google_router)
-from app.modules.customer.email_verification import router as email_router
+
 router.include_router(email_router)
 logger = logging.getLogger(__name__)
 

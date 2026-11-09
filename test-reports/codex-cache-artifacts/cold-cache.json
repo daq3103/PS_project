@@ -1,0 +1,93 @@
+[
+  {
+    "path": "/",
+    "calls": [
+      {
+        "status": 200,
+        "cache": "MISS"
+      },
+      {
+        "status": 200,
+        "cache": "HIT"
+      }
+    ]
+  },
+  {
+    "path": "/shop",
+    "calls": [
+      {
+        "status": 200,
+        "cache": "MISS"
+      },
+      {
+        "status": 200,
+        "cache": "HIT"
+      }
+    ]
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "calls": [
+      {
+        "status": 200,
+        "cache": "MISS"
+      },
+      {
+        "status": 200,
+        "cache": "HIT"
+      }
+    ]
+  },
+  {
+    "path": "/search?q=cache_cold",
+    "calls": [
+      {
+        "status": 200,
+        "cache": "MISS"
+      },
+      {
+        "status": 200,
+        "cache": "HIT"
+      }
+    ]
+  },
+  {
+    "path": "/api/v1/products?limit=20",
+    "calls": [
+      {
+        "status": 200,
+        "cache": "MISS"
+      },
+      {
+        "status": 200,
+        "cache": "HIT"
+      }
+    ]
+  },
+  {
+    "path": "/api/v1/categories",
+    "calls": [
+      {
+        "status": 200,
+        "cache": "MISS"
+      },
+      {
+        "status": 200,
+        "cache": "HIT"
+      }
+    ]
+  },
+  {
+    "path": "/api/v1/community/posts",
+    "calls": [
+      {
+        "status": 200,
+        "cache": "MISS"
+      },
+      {
+        "status": 200,
+        "cache": "HIT"
+      }
+    ]
+  }
+]

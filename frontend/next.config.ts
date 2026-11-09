@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   async redirects() { return [{source:"/cuu-ho/:path*",destination:"/tram-cuu-ho/:path*",permanent:true}]; },
   async headers() {
     return [
+      {source: "/search", headers: [{key: "X-Robots-Tag", value: "noindex, nofollow"}]},
+      {source: "/catalog-filter/:path*", headers: [{key: "X-Robots-Tag", value: "noindex, nofollow"}]},
       {
         source: "/:path*",
         headers: [

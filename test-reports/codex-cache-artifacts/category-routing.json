@@ -1,0 +1,42 @@
+[
+  {
+    "path": "/c/cache-missing",
+    "status": 404,
+    "next": "MISS"
+  },
+  {
+    "path": "/c/cache-missing",
+    "status": 404,
+    "next": "HIT"
+  },
+  {
+    "path": "/c/cache-missing?_rsc=cache_probe",
+    "status": 404,
+    "next": "HIT"
+  },
+  {
+    "path": "/c/cache-missing?_rsc=cache_probe",
+    "status": 404,
+    "next": "HIT"
+  },
+  {
+    "path": "/c/cache-missing?q=cache_probe",
+    "status": 404,
+    "next": null
+  },
+  {
+    "path": "/c/cache-missing?q=cache_probe",
+    "status": 404,
+    "next": null
+  },
+  {
+    "path": "/c/cache-missing?utm_source=cache_probe",
+    "status": 404,
+    "next": "HIT"
+  },
+  {
+    "path": "/c/cache-missing?utm_source=cache_probe",
+    "status": 404,
+    "next": "HIT"
+  }
+]

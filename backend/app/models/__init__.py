@@ -1,10 +1,8 @@
 """SQLAlchemy models — import all so Alembic can discover metadata."""
 
-from app.models.admin_archive import AdminArchive
-from app.models.shop_expense import ShopExpense, ShopExpenseReceipt
-from app.models.navigation import ShopNavigationSettings
+from app.models import rescue_workflow as rescue_workflow
+from app.models.admin_archive import AdminArchive as AdminArchive
 from app.models.analytics import AnalyticsEvent
-from app.models.rescue import RescuePublication
 from app.models.catalog import Category, Product, ProductImage, ProductVariant, Review
 from app.models.commerce import (
     Cart,
@@ -28,6 +26,7 @@ from app.models.community import (
 )
 from app.models.fulfillment import CarrierAccount, Fulfillment, Payment, WebhookEvent
 from app.models.inventory import InventoryLot, LotAllocation, ReturnedStock, StockMovement
+from app.models.navigation import ShopNavigationSettings
 from app.models.operations import (
     CheckoutQuote,
     CommerceJob,
@@ -35,7 +34,6 @@ from app.models.operations import (
     SupportMessage,
     SupportTicket,
 )
-from app.models import rescue_workflow as rescue_workflow
 from app.models.rescue import (
     RescueAnimal,
     RescueAudit,
@@ -46,11 +44,13 @@ from app.models.rescue import (
     RescueFund,
     RescueLedger,
     RescueLocation,
+    RescuePublication,
     RescueReceipt,
     RescueReport,
     RescueSupply,
     RescueTask,
 )
+from app.models.shop_expense import ShopExpense, ShopExpenseReceipt
 from app.models.user import CustomerAddress, PasswordResetToken, RefreshToken, StaffRoleChange, User
 
 __all__ = [

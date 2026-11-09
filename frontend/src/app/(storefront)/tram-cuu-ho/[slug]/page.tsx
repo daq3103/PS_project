@@ -8,7 +8,7 @@ import { lifeLabels } from "@/components/community/labels";
 import { PhotoGallery } from "@/components/community/PhotoGallery";
 import { PetDetailsView } from "@/components/community/PetDetailsView";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 30;
 
 const TYPE_LABELS: Record<string, string> = {
   lost_pet: "Tin mất",
@@ -96,3 +96,5 @@ export default async function CommunityDetailPage({
     </div>
   );
 }
+
+export function generateStaticParams() { return []; }

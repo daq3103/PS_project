@@ -28,8 +28,10 @@ from app.core.deps import (
     require_cskh_or_owner,
     require_owner,
     require_platform_manager,
-    require_shop_staff as require_staff_user,
     require_warehouse_or_owner,
+)
+from app.core.deps import (
+    require_shop_staff as require_staff_user,
 )
 from app.core.encryption import encrypt_secret
 from app.core.rate_limit import enforce_rate_limit
@@ -38,10 +40,10 @@ from app.models.commerce import Order, OrderStatusHistory, Promotion
 from app.models.fulfillment import Fulfillment, Payment
 from app.models.inventory import InventoryLot, StockMovement
 from app.models.user import User
+from app.modules.admin.archive import visible
 from app.modules.customer import auth_service
 from app.modules.inventory.fefo_service import _refresh_variant_cache, deduct_on_pack
 from app.modules.inventory.reconciliation import LOT_BALANCES_SQL
-from app.modules.admin.archive import visible
 from app.modules.order.schemas import OrderOut
 from app.modules.order.state import transition_order
 

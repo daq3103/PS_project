@@ -5,6 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
 from app.core.phone import valid_contact_phone
 
 _PHONE_RE = re.compile(r"^0\d{9,10}$")

@@ -1,0 +1,584 @@
+[
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "UPDATING",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/shop",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/shop",
+    "status": 200,
+    "cache": "UPDATING",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/shop",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/shop",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/shop",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/shop",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/shop",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "status": 200,
+    "cache": "UPDATING",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/products?limit=20",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/products?limit=20",
+    "status": 200,
+    "cache": "UPDATING",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/products?limit=20",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/products?limit=20",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/products?limit=20",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/products?limit=20",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/products?limit=20",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/categories",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/categories",
+    "status": 200,
+    "cache": "UPDATING",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/categories",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/categories",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/categories",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/categories",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/categories",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/community/posts",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/community/posts",
+    "status": 200,
+    "cache": "UPDATING",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/community/posts",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/api/v1/community/posts",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/community/posts",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/community/posts",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/community/posts",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/search?q=cache_probe_a",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=45, must-revalidate"
+  },
+  {
+    "path": "/search?q=cache_probe_a",
+    "status": 200,
+    "cache": "UPDATING",
+    "control": "public, max-age=0, s-maxage=45, must-revalidate"
+  },
+  {
+    "path": "/search?q=cache_probe_a",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=45, must-revalidate"
+  },
+  {
+    "path": "/search?q=cache_probe_a",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/search?q=cache_probe_a",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/search?q=cache_probe_a",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/search?q=cache_probe_a",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/search?q=cache_probe_b",
+    "status": 200,
+    "cache": "STALE",
+    "control": "public, max-age=0, s-maxage=45, must-revalidate"
+  },
+  {
+    "path": "/search?q=cache_probe_a",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=45, must-revalidate"
+  },
+  {
+    "path": "/login",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/login",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/login",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/login",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/account",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/account",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/account",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/account",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/cart",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/cart",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/cart",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/cart",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/checkout",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/checkout",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/checkout",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/checkout",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/admin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/admin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/admin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/admin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/register",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/register",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/register",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/register",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/reset-password",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/reset-password",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/reset-password",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/reset-password",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/track-order",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/track-order",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/track-order",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/track-order",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/tram-cuu-ho/dang-tin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/tram-cuu-ho/dang-tin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/tram-cuu-ho/dang-tin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/tram-cuu-ho/dang-tin",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "status": 401,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "status": 401,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "status": 401,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/cart",
+    "status": 200,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/cart",
+    "status": 401,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/cart",
+    "status": 401,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/api/v1/cart",
+    "status": 401,
+    "cache": "BYPASS",
+    "control": "private, no-store"
+  },
+  {
+    "path": "/",
+    "status": 200,
+    "cache": "HIT",
+    "control": "public, max-age=0, s-maxage=15, must-revalidate"
+  },
+  {
+    "path": "/_next/static/chunks/webpack-e54a49b3fc21a644.js",
+    "status": 200,
+    "cache": null,
+    "control": "public, max-age=31536000, immutable"
+  }
+]

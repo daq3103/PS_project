@@ -1,0 +1,194 @@
+[
+  {
+    "path": "/api/v1/auth/me",
+    "session": "a",
+    "correct_user": true,
+    "cache": "BYPASS"
+  },
+  {
+    "path": "/api/proxy/api/v1/auth/me",
+    "session": "a",
+    "correct_user": true,
+    "cache": null
+  },
+  {
+    "path": "/",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/shop",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/search?q=cache_session",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/login",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/cart",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/admin",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "session": "b",
+    "correct_user": true,
+    "cache": "BYPASS"
+  },
+  {
+    "path": "/api/proxy/api/v1/auth/me",
+    "session": "b",
+    "correct_user": true,
+    "cache": null
+  },
+  {
+    "path": "/",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/shop",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/search?q=cache_session",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/login",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/cart",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/admin",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "session": "a",
+    "correct_user": true,
+    "cache": "BYPASS"
+  },
+  {
+    "path": "/api/proxy/api/v1/auth/me",
+    "session": "a",
+    "correct_user": true,
+    "cache": null
+  },
+  {
+    "path": "/",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/shop",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/search?q=cache_session",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/login",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/cart",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/admin",
+    "session": "a",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/api/v1/auth/me",
+    "session": "b",
+    "correct_user": true,
+    "cache": "BYPASS"
+  },
+  {
+    "path": "/api/proxy/api/v1/auth/me",
+    "session": "b",
+    "correct_user": true,
+    "cache": null
+  },
+  {
+    "path": "/",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/shop",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/search?q=cache_session",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/login",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/cart",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  },
+  {
+    "path": "/admin",
+    "session": "b",
+    "cache": "BYPASS",
+    "no_other_user": true
+  }
+]

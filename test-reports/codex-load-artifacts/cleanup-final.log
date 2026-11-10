@@ -1,0 +1,2 @@
+{"apply": true, "plan": {"users": 4, "community_posts": 10, "community_audit_logs": 10, "community_receipts": 10, "refresh_tokens": 8}, "storage_objects": 0}
+Cleanup committed; exact storage objects deleted.

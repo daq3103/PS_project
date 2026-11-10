@@ -6,7 +6,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
 from app.core.config import get_settings
-from app.core.rate_limit import client_ip, enforce_rate_limit
+from app.core.rate_limit import client_ip, enforce_rate_limit, rate_limit_allowlisted
 
 
 class CommunityMiddleware(BaseHTTPMiddleware):
@@ -27,6 +27,8 @@ class CommunityMiddleware(BaseHTTPMiddleware):
 
 
 async def limit(request: Request, user_id, action, count, seconds=3600):
+    if rate_limit_allowlisted(request):
+        return
     await enforce_rate_limit(
         key=f"community:{action}:user:{user_id}", limit=count, window_seconds=seconds
     )

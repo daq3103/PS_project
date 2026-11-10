@@ -1,0 +1,32 @@
+{
+  "orders": 0,
+  "categories": {
+    "expected": 9,
+    "present": 9
+  },
+  "products": {
+    "expected": 60,
+    "present": 60
+  },
+  "posts": {
+    "expected": 18,
+    "present": 18
+  },
+  "animals": {
+    "expected": 9,
+    "present": 9
+  },
+  "lots": {
+    "expected": 120,
+    "present": 120
+  },
+  "uploads": {
+    "expected": 19,
+    "present": 19
+  },
+  "load_users": 0,
+  "load_community_posts": 0,
+  "load_products": 0,
+  "load_categories": 0,
+  "sample_objects_readable": 79
+}

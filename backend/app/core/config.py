@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     community_retention_days: int = Field(default=90, ge=1, le=3650)
     # Only configure actual reverse proxy subnets. Empty trusts no forwarded headers.
     trusted_proxy_cidrs: str = ""
+    # Exact private test-client IPs only; empty keeps all abuse limits enabled.
+    rate_limit_allowlist: str = ""
     analytics_enabled: bool = True
     analytics_retention_days: int = Field(default=90, ge=30, le=365)
 

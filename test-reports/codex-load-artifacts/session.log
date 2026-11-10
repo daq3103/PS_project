@@ -1,0 +1,18 @@
+ Container ps_project-fastapi-api-1 Recreate
+ Container ps_project-fastapi-api-1 Recreated
+ Container ps_project-fastapi-api-1 Starting
+ Container ps_project-fastapi-api-1 Started
+EOF
+{"vus": 300, "run": "1794279428", "seconds": 211.74, "p95_ms": 58.023381, "errors": 0, "requests": 9110, "error_rate": 0.0, "rps": 43.025421192063696, "exit": 0, "stop_reason": null, "statuses": {"home:200": 1725, "category:200": 1452, "register:201": 60, "product:200": 1622, "login:200": 60, "search:200": 1452, "rescue:200": 1449, "post-form:200": 103, "cart-add:200": 170, "post-upload:200": 103, "cart-update:200": 170, "post-create:201": 103, "cart-page:200": 169, "checkout-page:200": 165, "checkout-methods:200": 157, "cart-remove:200": 150}}
+EOF
+{"vus": 500, "run": "1794279640", "seconds": 187.68, "p95_ms": 57.335545, "errors": 0, "requests": 14366, "error_rate": 0.0, "rps": 76.54707958553898, "exit": 0, "stop_reason": null, "statuses": {"home:200": 2873, "category:200": 2395, "register:201": 100, "product:200": 2613, "login:200": 100, "search:200": 2215, "post-form:200": 172, "cart-add:200": 271, "rescue:200": 2126, "post-upload:200": 168, "cart-update:200": 255, "post-create:201": 160, "cart-page:200": 235, "checkout-page:200": 231, "checkout-methods:200": 227, "cart-remove:200": 225}}
+Error response from daemon: No such container: codex_load_k6
+{"vus": 1000, "run": "1794279827", "seconds": 4.08, "p95_ms": 0, "errors": 0, "requests": 0, "error_rate": null, "rps": 0.0, "exit": 137, "stop_reason": "k6 tự dừng, exit 137", "statuses": {}}
+DONE
+Error response from daemon: No such container: codex_load_k6
+ Container ps_project-fastapi-api-1 Recreate
+ Container ps_project-fastapi-api-1 Recreated
+ Container ps_project-fastapi-api-1 Starting
+ Container ps_project-fastapi-api-1 Started
+{"apply": true, "plan": {"users": 160, "carts": 120, "cart_items": 66, "community_uploads": 271, "community_post_images": 263, "community_posts": 263, "community_audit_logs": 263, "community_receipts": 263, "refresh_tokens": 320}, "storage_objects": 271}
+Cleanup committed; exact storage objects deleted.

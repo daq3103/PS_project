@@ -1,0 +1,86 @@
+{
+  "host_cpu_peak": 57.32639951055369,
+  "host_ram_peak": 28.92466915223596,
+  "containers": {
+    "ps_project-fastapi-api-1": {
+      "cpu_peak": 541.8,
+      "ram_mib_peak": 597.9,
+      "ram_limit": "2GiB",
+      "mem_percent_peak": 29.2
+    },
+    "ps_project-nextjs-1": {
+      "cpu_peak": 88.97,
+      "ram_mib_peak": 170.0,
+      "ram_limit": "1.25GiB",
+      "mem_percent_peak": 13.28
+    },
+    "ps_project-fastapi-worker-1": {
+      "cpu_peak": 3.46,
+      "ram_mib_peak": 105.8,
+      "ram_limit": "384MiB",
+      "mem_percent_peak": 27.55
+    },
+    "ps_project-nginx-1": {
+      "cpu_peak": 4.91,
+      "ram_mib_peak": 20.18,
+      "ram_limit": "128MiB",
+      "mem_percent_peak": 15.77
+    },
+    "beszel-agent": {
+      "cpu_peak": 2.35,
+      "ram_mib_peak": 56.41,
+      "ram_limit": "15.51GiB",
+      "mem_percent_peak": 0.36
+    },
+    "beszel": {
+      "cpu_peak": 1.01,
+      "ram_mib_peak": 36.38,
+      "ram_limit": "15.51GiB",
+      "mem_percent_peak": 0.23
+    },
+    "ps_project_cloudflared": {
+      "cpu_peak": 2.95,
+      "ram_mib_peak": 37.43,
+      "ram_limit": "15.51GiB",
+      "mem_percent_peak": 0.24
+    },
+    "ps_project-redis-queue-1": {
+      "cpu_peak": 1.43,
+      "ram_mib_peak": 11.01,
+      "ram_limit": "384MiB",
+      "mem_percent_peak": 2.87
+    },
+    "ps_project-redis-cache-1": {
+      "cpu_peak": 1.27,
+      "ram_mib_peak": 6.68,
+      "ram_limit": "384MiB",
+      "mem_percent_peak": 1.74
+    },
+    "ps_project-postgres-1": {
+      "cpu_peak": 7.72,
+      "ram_mib_peak": 175.6,
+      "ram_limit": "2.25GiB",
+      "mem_percent_peak": 7.62
+    },
+    "codex_load_k6": {
+      "cpu_peak": 35.3,
+      "ram_mib_peak": 825.8,
+      "ram_limit": "1GiB",
+      "mem_percent_peak": 80.65
+    }
+  },
+  "stages": {
+    "100": {
+      "host_cpu_peak": 24.062877871825872,
+      "host_ram_peak": 24.010825554249003
+    },
+    "300": {
+      "host_cpu_peak": 48.14814814814815,
+      "host_ram_peak": 26.175715092972784
+    },
+    "500": {
+      "host_cpu_peak": 57.32639951055369,
+      "host_ram_peak": 28.92466915223596
+    }
+  }
+}

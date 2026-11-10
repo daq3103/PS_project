@@ -1,0 +1,7 @@
+/ps_project-fastapi-api-1 running=true restart=0 oom=false
+/ps_project-fastapi-worker-1 running=true restart=0 oom=false
+/ps_project-nextjs-1 running=true restart=0 oom=false
+/ps_project-nginx-1 running=true restart=0 oom=false
+/ps_project-postgres-1 running=true restart=0 oom=false
+/ps_project-redis-cache-1 running=true restart=0 oom=false
+/ps_project-redis-queue-1 running=true restart=0 oom=false

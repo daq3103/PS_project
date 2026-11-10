@@ -41,3 +41,28 @@ def client_ip(request: Request) -> str:
     except ValueError:
         return peer
     return peer
+
+
+def rate_limit_allowlisted(request: Request) -> bool:
+    """Community load-test exemption: exact private addresses, never networks/public IPs.
+
+    Uses the same trusted-proxy resolution as rate-limit keys. No bypass header.
+    Invalid configuration fails closed.
+    """
+    try:
+        entries = [
+            item.strip() for item in get_settings().rate_limit_allowlist.split(",") if item.strip()
+        ]
+        addresses = [ipaddress.ip_address(item) for item in entries]
+        if any(
+            not address.is_private
+            or address.is_loopback
+            or address.is_unspecified
+            or address.is_multicast
+            or address.is_reserved
+            for address in addresses
+        ):
+            return False
+        return ipaddress.ip_address(client_ip(request)) in addresses
+    except ValueError:
+        return False

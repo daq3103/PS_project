@@ -1,0 +1,6 @@
+{
+  "allowlist_empty": true,
+  "deleted_test_login_and_dedicated_ip_counters": 1,
+  "ordinary_ip_counters": "untouched",
+  "orphan_test_user_counters": "expire by original TTL; no broad Redis reset"
+}

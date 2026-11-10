@@ -1,0 +1,2 @@
+{"Type":"container","Action":"oom","Actor":{"ID":"4ef9102fc8174ae2c781863a14bd0f0324a7f28141af28523ec4591d97f28a19","Attributes":{"image":"grafana/k6","name":"codex_load_k6"}},"scope":"local","time":1794279829,"timeNano":1794279829385255354}
+{"Type":"container","Action":"die","Actor":{"ID":"4ef9102fc8174ae2c781863a14bd0f0324a7f28141af28523ec4591d97f28a19","Attributes":{"execDuration":"1","exitCode":"137","image":"grafana/k6","name":"codex_load_k6"}},"scope":"local","time":1794279829,"timeNano":1794279829491180385}

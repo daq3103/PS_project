@@ -1,0 +1,34 @@
+ Container ps_project-fastapi-api-1 Recreate
+ Container ps_project-fastapi-api-1 Recreated
+ Container ps_project-fastapi-api-1 Starting
+ Container ps_project-fastapi-api-1 Started
+EOF
+Traceback (most recent call last):
+  File "/home/quan/code/PS_project/test-reports/codex-load-artifacts/run-load.py", line 135, in <module>
+    for x in docker(
+             ^^^^^^^
+  File "/home/quan/code/PS_project/test-reports/codex-load-artifacts/run-load.py", line 13, in docker
+    return subprocess.check_output(["docker", *args], text=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 466, in check_output
+    return run(*popenargs, stdout=PIPE, timeout=timeout, check=True,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '['docker', 'stats', '--no-stream', '--format', '{{json .}}', 'ps_project-fastapi-api-1', 'ps_project-nextjs-1', 'ps_project-fastapi-worker-1', 'ps_project-nginx-1', 'beszel-agent', 'beszel', 'ps_project_cloudflared', 'ps_project-redis-queue-1', 'ps_project-redis-cache-1', 'ps_project-postgres-1', 'codex_load_k6']' returned non-zero exit status 1.
+Error response from daemon: No such container: codex_load_k6
+ Container ps_project-fastapi-api-1 Recreate
+ Container ps_project-fastapi-api-1 Recreated
+ Container ps_project-fastapi-api-1 Starting
+ Container ps_project-fastapi-api-1 Started
+{"apply": true, "plan": {"users": 20, "carts": 15, "cart_items": 2, "community_uploads": 33, "community_post_images": 33, "community_posts": 33, "community_audit_logs": 33, "community_receipts": 33, "refresh_tokens": 40}, "storage_objects": 33}
+Cleanup committed; exact storage objects deleted.
+Traceback (most recent call last):
+  File "/home/quan/code/PS_project/test-reports/codex-load-artifacts/session.py", line 19, in <module>
+    run('python3', str(D / 'run-load.py'))
+  File "/home/quan/code/PS_project/test-reports/codex-load-artifacts/session.py", line 11, in run
+    return subprocess.run(cmd, cwd=ROOT, check=check)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 571, in run
+    raise CalledProcessError(retcode, process.args,
+subprocess.CalledProcessError: Command '('python3', '/home/quan/code/PS_project/test-reports/codex-load-artifacts/run-load.py')' returned non-zero exit status 1.

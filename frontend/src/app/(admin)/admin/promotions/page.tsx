@@ -183,7 +183,7 @@ export default function AdminPromotionsPage() {
           </button>
         </ValidatedForm>
 
-        <div className="lg:col-span-3">
+        <div className="min-w-0 lg:col-span-3">
           <DataTable
             columns={columns}
             rows={promos}

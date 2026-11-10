@@ -9,9 +9,9 @@ export default function StorefrontLayout({ children }: { children: ReactNode }) 
     <>
       <AnalyticsTracker />
       <SiteHeader />
-      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-6 md:py-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 md:px-6 md:py-10">
         {children}
-      </div>
+      </main>
       <SiteFooter />
       <ContactWidget />
     </>

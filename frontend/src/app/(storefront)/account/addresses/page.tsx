@@ -137,6 +137,7 @@ export default function AccountAddressesPage() {
       {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
       {loading && <p className="mt-6 text-ink-muted">Đang tải…</p>}
 
+      {!loading && !error && addresses.length === 0 && <p role="status" className="mt-6 rounded-xl border border-line p-5 text-ink-muted">Bạn chưa lưu địa chỉ nào. Điền thông tin ở trên để thêm địa chỉ nhận hàng.</p>}
       <ul className="mt-10 divide-y divide-line border-y border-line text-sm">
         {addresses.map((a) => (
           <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-4">

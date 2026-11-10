@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
+import { HOME_CATEGORIES } from "@/lib/catalog-navigation";
 import { BRAND } from "@/lib/brand";
 
 export default function HomePage() {
@@ -42,8 +43,7 @@ export default function HomePage() {
         <p className="mt-3 flex-1 leading-relaxed text-ink-muted">Tìm thức ăn, đồ dùng và phụ kiện phù hợp để thú cưng luôn khỏe mạnh, thoải mái bên bạn.</p>
         <Link href="/shop" className="mt-6 w-fit rounded-full bg-forest px-6 py-3 text-sm font-semibold text-white hover:bg-forest-deep">Khám phá Shop <span aria-hidden="true">↗</span></Link>
         <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-forest">
-          <Link href="/c/thuc-an-hat" className="hover:underline">Thức ăn</Link>
-          <Link href="/c/phu-kien" className="hover:underline">Phụ kiện</Link>
+          {HOME_CATEGORIES.map(category => <Link key={category.slug} href={`/c/${category.slug}`} className="hover:underline">{category.name}</Link>)}
           <Link href="/track-order" className="hover:underline">Tra cứu đơn hàng</Link>
         </div>
       </article>

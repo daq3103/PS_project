@@ -1,0 +1,17 @@
+{"path":"/c/thuc-an-hat","width":390,"status":404,"url":"/c/thuc-an-hat","header":0,"footer":0,"search":0,"overflow":false,"errors":[],"expected404":["Failed to load resource: the server responded with a status of 404 (Not Found)"],"textPresent":false}
+{"path":"/c/phu-kien","width":390,"status":404,"url":"/c/phu-kien","header":0,"footer":0,"search":0,"overflow":false,"errors":[],"expected404":["Failed to load resource: the server responded with a status of 404 (Not Found)"],"textPresent":false}
+{"path":"/c/abc-khong-co","width":390,"status":404,"url":"/c/abc-khong-co","header":0,"footer":0,"search":0,"overflow":false,"errors":[],"expected404":["Failed to load resource: the server responded with a status of 404 (Not Found)"],"textPresent":false}
+{"path":"/khong-ton-tai","width":390,"status":404,"url":"/khong-ton-tai","header":0,"footer":0,"search":0,"overflow":false,"errors":[],"expected404":["Failed to load resource: the server responded with a status of 404 (Not Found)"],"textPresent":false}
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+page.goto: Timeout 60000ms exceeded.
+Call log:
+  - navigating to "http://127.0.0.1/shop", waiting until "networkidle"
+
+    at /artifacts/browser-check.cjs:39:33 {
+  name: 'TimeoutError'
+}
+
+Node.js v22.18.0

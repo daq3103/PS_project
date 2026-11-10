@@ -130,7 +130,7 @@ export default async function SearchPage({ searchParams }: Props) {
       </p>
 
       {failed ? <p role="alert" className="mt-6 text-danger">Chưa tải được danh sách sản phẩm. Vui lòng thử lại sau.</p> : products.length === 0 ? (
-        <p className="mt-8 text-ink-muted">Không tìm thấy sản phẩm phù hợp. <Link href="/search" className="text-forest underline">Bỏ bộ lọc</Link></p>
+        <p className="mt-8 text-ink-muted">Không tìm thấy sản phẩm phù hợp. <Link href="/search" className="text-forest underline">Bỏ bộ lọc</Link> · <Link href="/shop" className="text-forest underline">Về cửa hàng</Link></p>
       ) : (
         <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((p) => (

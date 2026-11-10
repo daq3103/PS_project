@@ -118,7 +118,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <nav id="admin-mobile-navigation" aria-label="Điều hướng quản trị" className="max-h-[75dvh] overflow-y-auto border-b border-line bg-surface px-4 py-3 md:hidden">{navigation}<Link href="/" className="block px-3 py-2 text-sm text-forest">Xem website ↗</Link><button onClick={logout} className="px-3 py-2 text-sm text-danger">Đăng xuất</button></nav>
           )}
 
-          <main className="min-w-0 flex-1 p-4 md:p-6">{loading ? <p className="text-ink-muted" role="status">Đang tải khu vực làm việc…</p> : canViewPage ? children : <div className="max-w-xl rounded-2xl border border-line bg-surface p-6"><h1 className="font-display text-2xl text-forest">Bạn chưa được cấp quyền cho khu vực này</h1><p className="mt-3 text-sm text-ink-muted">Liên hệ quản trị viên nếu bạn cần nhận thêm công việc.</p><Link href="/admin" className="mt-5 inline-block text-sm font-medium text-forest underline">Về tổng quan</Link></div>}</main>
+          <main className="min-w-0 flex-1 p-4 md:p-6">{loading ? <p className="text-ink-muted" role="status">Đang tải khu vực làm việc…</p> : (canViewPage || (!!user && groups.length > 0 && !activeHref)) ? children : <div className="max-w-xl rounded-2xl border border-line bg-surface p-6"><h1 className="font-display text-2xl text-forest">Bạn chưa được cấp quyền cho khu vực này</h1><p className="mt-3 text-sm text-ink-muted">Liên hệ quản trị viên nếu bạn cần nhận thêm công việc.</p><Link href="/admin" className="mt-5 inline-block text-sm font-medium text-forest underline">Về tổng quan</Link></div>}</main>
+          <footer className="flex flex-wrap gap-4 border-t border-line px-4 py-4 text-sm text-forest"><Link href="/">Trang chủ</Link><Link href="/shop">Cửa hàng</Link><Link href="/search">Tìm kiếm</Link><Link href="/cart">Giỏ hàng</Link><Link href="/tram-cuu-ho">Trạm cứu hộ</Link></footer>
         </div>
       </div>
     </AdminUserContext.Provider>

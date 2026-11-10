@@ -163,6 +163,10 @@ function readableApiError(detail: unknown, fallback: string): string {
   return message;
 }
 
+export class ApiError extends Error {
+  constructor(message: string, public readonly status: number) { super(message); this.name = "ApiError"; }
+}
+
 async function apiFetch<T>(
   path: string,
   init?: RequestInit & { nextTags?: string[]; revalidate?: number },
@@ -210,7 +214,7 @@ async function apiFetch<T>(
     } catch {
       /* ignore */
     }
-    throw new Error(detail);
+    throw new ApiError(detail, res.status);
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json() as T;

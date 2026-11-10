@@ -2,7 +2,19 @@ import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
-import { api, type ProductDto } from "@/lib/api-client";
+import { api, ApiError, type ProductDto } from "@/lib/api-client";
+
+import { HOME_CATEGORIES } from "@/lib/catalog-navigation";
+
+async function resolveCategory(slug: string) {
+  try { return await api.getCategoryBySlug(slug); } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    const configured = HOME_CATEGORIES.find(item => item.slug === slug)
+      ?? (await api.shopNavigation()).find(item => item.href.split(/[?#]/)[0] === `/c/${slug}`);
+    if (!configured) notFound();
+    return { slug, name: "name" in configured ? configured.name : configured.label, placeholder: true };
+  }
+}
 
 type Props = {
   params: Promise<{ category_slug: string }>;
@@ -12,7 +24,7 @@ type Props = {
 export async function generateMetadata({params, searchParams}: Props) {
   const {category_slug} = await params;
   try {
-    const category = await api.getCategoryBySlug(category_slug);
+    const category = await resolveCategory(category_slug);
     const page = Math.max(1, Number((await searchParams).page) || 1);
     return pageMetadata(category.name, `Khám phá ${category.name.toLowerCase()} dành cho thú cưng tại PetHome. Xem sản phẩm, giá và tình trạng hàng.`, `/c/${category.slug}${page > 1 ? `?page=${page}` : ""}`);
   } catch { return {title: "Không tìm thấy danh mục", robots: {index: false}}; }
@@ -27,12 +39,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const maxPrice = typeof sp.max_price === "string" ? sp.max_price : "";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
 
-  let category;
-  try {
-    category = await api.getCategoryBySlug(category_slug);
-  } catch {
-    notFound();
-  }
+  const category = await resolveCategory(category_slug);
 
   const qs = new URLSearchParams({
     status: "active",
@@ -47,10 +54,9 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (q) qs.set("q", q);
 
   let products: ProductDto[] = [];
-  try {
-    products = await api.listProducts(qs.toString());
-  } catch {
-    products = [];
+  let failed = false;
+  if (!("placeholder" in category)) {
+    try { products = await api.listProducts(qs.toString()); } catch { failed = true; }
   }
 
   const filterHref = (next: Record<string, string>) => {
@@ -136,7 +142,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         {products.length === 48 && <Link href={`${filterHref({})}${filterHref({}).includes("?") ? "&" : "?"}page=${(Number(sp.page)||1)+1}`}>Trang sau</Link>}
       </nav>
       {products.length === 0 ? (
-        <p className="mt-8 text-ink-muted">Chưa có sản phẩm trong danh mục này.</p>
+        <div role={failed ? "alert" : "status"} className="mt-8 rounded-2xl border border-line bg-surface p-8 text-center">
+          <p className="font-display text-xl text-ink">{failed ? "Chưa tải được sản phẩm. Bạn vui lòng thử lại sau." : "Chưa có sản phẩm nào trong mục này"}</p>
+          <p className="mt-3 text-sm text-ink-muted">Bạn có thể bỏ bộ lọc hoặc khám phá các mục khác trong cửa hàng.</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-4 text-forest underline"><Link href={`/c/${category_slug}`}>Bỏ bộ lọc</Link><Link href="/shop">Xem mục khác tại cửa hàng</Link></div>
+        </div>
       ) : (
         <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((p) => (

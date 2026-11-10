@@ -3,7 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { VariantStockBox } from "@/components/VariantStockBox";
-import { api, type ProductDto } from "@/lib/api-client";
+import { api, ApiError, type ProductDto } from "@/lib/api-client";
 
 const PET_LABEL: Record<string, string> = {
   dog: "Cho chó",
@@ -25,8 +25,9 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
   let product;
   try {
     product = await api.getProductBySlug(product_slug);
-  } catch {
-    notFound();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound();
+    throw error;
   }
   if (product.status !== "active") notFound();
 

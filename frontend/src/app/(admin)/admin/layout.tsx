@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -37,7 +38,7 @@ export default async function AdminPageLayout({
   }
 
   if (!STAFF_ROLES.has(user.role ?? "") || (user.role !== "owner" && !user.staff_permissions?.length)) {
-    return <main className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Bạn không có quyền truy cập quản trị.</h1><a href="/account" className="mt-4 inline-block underline">Về tài khoản của tôi</a></main>;
+    return <main className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Bạn không có quyền truy cập quản trị.</h1><Link href="/account" className="mt-4 inline-block underline">Về tài khoản của tôi</Link></main>;
   }
 
   if (user.role === "owner" && user.totp_enabled && !verified) redirect("/login?next=/admin");

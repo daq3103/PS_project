@@ -89,7 +89,7 @@ function HeaderContent() {
           </>}
         </div>
       </div>
-      {(shop || rescue) && <div className="border-t border-line/60 bg-surface/60">
+      <div className="border-t border-line/60 bg-surface/60">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 px-4 md:px-6">
           <button type="button" aria-expanded={menuOpen} aria-controls="section-navigation" onClick={() => setMenuOpen(v => !v)} className="flex items-center gap-2 py-3 text-sm font-medium text-forest lg:hidden">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d={menuOpen ? "m6 6 12 12M6 18 18 6" : "M4 6h16M4 12h16M4 18h16"} /></svg>
@@ -100,7 +100,12 @@ function HeaderContent() {
           </nav>
           {rescue ? <Link href="/tram-cuu-ho/dang-tin" className="my-2 rounded-full bg-forest px-4 py-2 text-sm font-semibold text-white transition hover:bg-forest-deep">Đăng tin</Link> : <Link href="/cart" className="my-2 rounded-full bg-forest px-4 py-2 text-sm font-semibold text-white transition hover:bg-forest-deep">Giỏ hàng{cartCount > 0 ? ` (${cartCount})` : ""}</Link>}
         </div>
-      </div>}
+      </div>
+      <form action={rescue ? "/tram-cuu-ho" : "/search"} method="get" role="search" className="mx-auto flex max-w-6xl items-center gap-2 px-4 pb-3 md:px-6">
+        <input aria-label={rescue ? "Tìm tin cứu hộ" : "Tìm sản phẩm"} name="q" type="search" placeholder={rescue ? "Tìm tin cứu hộ…" : "Tìm sản phẩm…"} className="min-w-0 flex-1 rounded-full border border-line bg-surface px-4 py-2 text-sm" />
+        <button className="shrink-0 rounded-full border border-forest px-4 py-2 text-sm text-forest">Tìm kiếm</button>
+        {rescue && <Link href="/cart" className="shrink-0 text-sm text-forest underline">Giỏ hàng</Link>}
+      </form>
     </header>
   );
 }

@@ -1,0 +1,2 @@
+PASS 390px: injected admin render error keeps admin navigation, footer, retry and recovery links
+PASS 1440px: injected admin render error keeps admin navigation, footer, retry and recovery links

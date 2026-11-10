@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import { ContactReveal } from "./ContactReveal";
 import { AdoptionForm } from "@/components/community/AdoptionForm";
 import { ReportForm } from "@/components/community/ReportForm";
@@ -31,8 +31,9 @@ export default async function CommunityDetailPage({
   let post;
   try {
     post = await api.getCommunityPost(slug);
-  } catch {
-    notFound();
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) notFound();
+    throw error;
   }
   const options = await api.communityPetOptions();
 

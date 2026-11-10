@@ -1,4 +1,5 @@
 import { pageMetadata } from "@/lib/seo";
+import { HOME_CATEGORIES } from "@/lib/catalog-navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
@@ -29,22 +30,7 @@ export default async function ShopPage() {
   const cats =
     categories.length > 0
       ? categories
-      : ([
-          {
-            id: "1",
-            name: "Thức ăn hạt",
-            slug: "thuc-an-hat",
-            sort_order: 1,
-            is_active: true,
-          },
-          {
-            id: "2",
-            name: "Phụ kiện",
-            slug: "phu-kien",
-            sort_order: 2,
-            is_active: true,
-          },
-        ] as CategoryDto[]);
+      : HOME_CATEGORIES.map((category, index) => ({ ...category, id: category.slug, sort_order: index, is_active: true }));
 
   return (
     <div>

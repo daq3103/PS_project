@@ -1,0 +1,1 @@
+PASS: 8 category cases: home links, metadata, custom menu, invalid slug, upstream failure, empty existing category, filters/pagination, product failure. No database writes.

@@ -1,0 +1,7 @@
+fastapi-api 908ca036c844
+fastapi-worker 99781f1692f5
+nextjs f068f74f4f83
+nginx 78bc6702ec1e
+postgres 2d61820d58e2
+redis-cache 8fb36d4dd9cb
+redis-queue 4a0646a3a34b

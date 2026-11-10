@@ -19,7 +19,6 @@ function HeaderContent() {
   const searchParams = useSearchParams();
   const query = searchParams.toString();
   const rescue = pathname.startsWith("/tram-cuu-ho") || pathname.startsWith("/account/community") || pathname.startsWith("/account/adoption-requests");
-  const home = pathname === "/";
   const shop = ["/shop", "/search", "/cart", "/checkout", "/track-order", "/p", "/c", "/account/orders", "/account/addresses"].some(path => pathname === path || pathname.startsWith(`${path}/`));
   const [user, setUser] = useState<UserDto | null>(null);
   const [cartCount, setCartCount] = useState(0);
@@ -90,7 +89,7 @@ function HeaderContent() {
           </>}
         </div>
       </div>
-      {!home && <>
+      {(rescue || shop) && <>
       <div className="border-t border-line/60 bg-surface/60">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 px-4 md:px-6">
           <button type="button" aria-expanded={menuOpen} aria-controls="section-navigation" onClick={() => setMenuOpen(v => !v)} className="flex items-center gap-2 py-3 text-sm font-medium text-forest lg:hidden">

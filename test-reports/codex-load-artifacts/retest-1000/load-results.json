@@ -1,0 +1,32 @@
+[
+  {
+    "vus": 1000,
+    "run": "1794280456",
+    "seconds": 187.87,
+    "p95_ms": 55.30113,
+    "errors": 0,
+    "requests": 24163,
+    "error_rate": 0.0,
+    "rps": 128.61702601307957,
+    "exit": 0,
+    "stop_reason": null,
+    "statuses": {
+      "home:200": 4849,
+      "category:200": 4055,
+      "register:201": 200,
+      "product:200": 4352,
+      "search:200": 3729,
+      "login:200": 200,
+      "post-form:200": 282,
+      "cart-add:200": 439,
+      "rescue:200": 3586,
+      "post-upload:200": 274,
+      "cart-update:200": 420,
+      "post-create:201": 260,
+      "cart-page:200": 402,
+      "checkout-page:200": 389,
+      "checkout-methods:200": 372,
+      "cart-remove:200": 354
+    }
+  }
+]

@@ -1,0 +1,14 @@
+[
+  {
+    "action": "start",
+    "name": "codex_load_k6",
+    "time": 1794280456,
+    "exitCode": null
+  },
+  {
+    "action": "die",
+    "name": "codex_load_k6",
+    "time": 1794280643,
+    "exitCode": "0"
+  }
+]

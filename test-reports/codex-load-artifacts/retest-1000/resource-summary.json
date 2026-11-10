@@ -1,0 +1,78 @@
+{
+  "host_cpu_peak": 36.60986001217286,
+  "host_ram_peak": 31.355992636734587,
+  "containers": {
+    "ps_project-fastapi-api-1": {
+      "cpu_peak": 313.42,
+      "ram_mib_peak": 495.5,
+      "ram_limit": "2GiB",
+      "mem_percent_peak": 24.2
+    },
+    "ps_project-nextjs-1": {
+      "cpu_peak": 98.71,
+      "ram_mib_peak": 174.9,
+      "ram_limit": "1.25GiB",
+      "mem_percent_peak": 13.67
+    },
+    "ps_project-fastapi-worker-1": {
+      "cpu_peak": 1.36,
+      "ram_mib_peak": 105.9,
+      "ram_limit": "384MiB",
+      "mem_percent_peak": 27.57
+    },
+    "ps_project-nginx-1": {
+      "cpu_peak": 6.32,
+      "ram_mib_peak": 22.61,
+      "ram_limit": "128MiB",
+      "mem_percent_peak": 17.66
+    },
+    "beszel-agent": {
+      "cpu_peak": 0.7,
+      "ram_mib_peak": 55.43,
+      "ram_limit": "15.51GiB",
+      "mem_percent_peak": 0.35
+    },
+    "beszel": {
+      "cpu_peak": 0.15,
+      "ram_mib_peak": 36.25,
+      "ram_limit": "15.51GiB",
+      "mem_percent_peak": 0.23
+    },
+    "ps_project_cloudflared": {
+      "cpu_peak": 2.99,
+      "ram_mib_peak": 37.79,
+      "ram_limit": "15.51GiB",
+      "mem_percent_peak": 0.24
+    },
+    "ps_project-redis-queue-1": {
+      "cpu_peak": 1.31,
+      "ram_mib_peak": 11.02,
+      "ram_limit": "384MiB",
+      "mem_percent_peak": 2.87
+    },
+    "ps_project-redis-cache-1": {
+      "cpu_peak": 1.23,
+      "ram_mib_peak": 6.891,
+      "ram_limit": "384MiB",
+      "mem_percent_peak": 1.79
+    },
+    "ps_project-postgres-1": {
+      "cpu_peak": 9.45,
+      "ram_mib_peak": 153.4,
+      "ram_limit": "2.25GiB",
+      "mem_percent_peak": 6.66
+    },
+    "codex_load_k6": {
+      "cpu_peak": 12.78,
+      "ram_mib_peak": 1445.888,
+      "ram_limit": "3GiB",
+      "mem_percent_peak": 47.07
+    }
+  },
+  "stages": {
+    "1000": {
+      "host_cpu_peak": 36.60986001217286,
+      "host_ram_peak": 31.355992636734587
+    }
+  }
+}

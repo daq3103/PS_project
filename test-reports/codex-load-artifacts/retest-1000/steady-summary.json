@@ -1,0 +1,8 @@
+{
+  "max_vus": 1000,
+  "seconds_observed_vus_1000": 120,
+  "steady_requests_approx": 18437,
+  "steady_rps_approx": 153.64166666666668,
+  "steady_p95_ms_approx": 44.20301,
+  "note": "steady window approximated from first 1-second VU sample"
+}

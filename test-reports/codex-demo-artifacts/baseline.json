@@ -1,0 +1,37 @@
+{
+  "ps_project-fastapi-api-1": {
+    "restart": 0,
+    "oom": false,
+    "running": true
+  },
+  "ps_project-fastapi-worker-1": {
+    "restart": 0,
+    "oom": false,
+    "running": true
+  },
+  "ps_project-nextjs-1": {
+    "restart": 0,
+    "oom": false,
+    "running": true
+  },
+  "ps_project-nginx-1": {
+    "restart": 0,
+    "oom": false,
+    "running": true
+  },
+  "ps_project-postgres-1": {
+    "restart": 0,
+    "oom": false,
+    "running": true
+  },
+  "ps_project-redis-cache-1": {
+    "restart": 0,
+    "oom": false,
+    "running": true
+  },
+  "ps_project-redis-queue-1": {
+    "restart": 0,
+    "oom": false,
+    "running": true
+  }
+}

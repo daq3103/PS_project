@@ -1,0 +1,17 @@
+{
+  "username": "codex_load_browser_1794278517315",
+  "post_id": "3be061f9-8fb1-4077-8d36-e76d9baa6507",
+  "checks": [
+    "Đăng ký API và đăng nhập giao diện",
+    "/ dữ liệu mới",
+    "/shop dữ liệu mới",
+    "/c/thuc-an-hat dữ liệu mới",
+    "/c/phu-kien dữ liệu mới",
+    "/tram-cuu-ho dữ liệu mới",
+    "/tram-cuu-ho/cac-be dữ liệu mới",
+    "Danh mục → sản phẩm → thêm giỏ → sửa số lượng → checkout, dừng trước đặt hàng",
+    "Đăng tin có ảnh thành công, chờ duyệt"
+  ],
+  "runtime": [],
+  "bad": []
+}

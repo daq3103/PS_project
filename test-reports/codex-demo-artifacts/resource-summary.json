@@ -1,0 +1,46 @@
+{
+  "host_cpu_max": 22.41915422885572,
+  "host_ram_max": 23.978046924833418,
+  "containers": {
+    "ps_project-fastapi-api-1": {
+      "cpu_max": 52.78,
+      "ram_percent_max": 24.09,
+      "memory_peak": "493.5MiB / 2GiB"
+    },
+    "ps_project-fastapi-worker-1": {
+      "cpu_max": 0.26,
+      "ram_percent_max": 27.47,
+      "memory_peak": "105.5MiB / 384MiB"
+    },
+    "ps_project-nextjs-1": {
+      "cpu_max": 67.78,
+      "ram_percent_max": 9.69,
+      "memory_peak": "124MiB / 1.25GiB"
+    },
+    "ps_project-nginx-1": {
+      "cpu_max": 1.56,
+      "ram_percent_max": 13.91,
+      "memory_peak": "17.81MiB / 128MiB"
+    },
+    "ps_project-postgres-1": {
+      "cpu_max": 5.49,
+      "ram_percent_max": 7.18,
+      "memory_peak": "165.3MiB / 2.25GiB"
+    },
+    "ps_project-redis-cache-1": {
+      "cpu_max": 1.27,
+      "ram_percent_max": 1.66,
+      "memory_peak": "6.375MiB / 384MiB"
+    },
+    "ps_project-redis-queue-1": {
+      "cpu_max": 1.48,
+      "ram_percent_max": 2.74,
+      "memory_peak": "10.52MiB / 384MiB"
+    },
+    "codex_load_k6": {
+      "cpu_max": 4.07,
+      "ram_percent_max": 15.74,
+      "memory_peak": "161.1MiB / 1GiB"
+    }
+  }
+}

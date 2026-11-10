@@ -1,0 +1,1 @@
+{"username": "nhanvien_pethome", "old_role": "warehouse_staff", "new_role": "warehouse_staff", "permissions": ["customer_support", "platform_manage", "rescue_care", "rescue_finance", "rescue_manage", "warehouse"], "applied": false, "audit": "Host administrator CLI; actor recorded as target account (no owner exists)"}

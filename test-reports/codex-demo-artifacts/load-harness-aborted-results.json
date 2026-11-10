@@ -1,0 +1,31 @@
+[
+  {
+    "vus": 100,
+    "run": "1794278391",
+    "seconds": 45.26,
+    "p95_ms": 88.489035,
+    "errors": 1,
+    "requests": 733,
+    "error_rate": 0.001364256480218281,
+    "rps": 16.195758681553265,
+    "exit": 105,
+    "stop_reason": "Lỗi cửa sổ vượt 1% (gồm 429)",
+    "statuses": {
+      "home:200": 182,
+      "category:200": 143,
+      "register:201": 20,
+      "product:200": 133,
+      "search:200": 92,
+      "login:200": 20,
+      "post-form:200": 6,
+      "rescue:200": 82,
+      "cart-add:200": 15,
+      "post-upload:200": 5,
+      "post-create:201": 5,
+      "cart-update:200": 15,
+      "cart-page:200": 11,
+      "checkout-page:200": 3,
+      "post-upload:401": 1
+    }
+  }
+]

@@ -1,0 +1,37 @@
+{
+  "User": 3,
+  "Category": 9,
+  "Product": 60,
+  "ProductVariant": 120,
+  "ProductImage": 60,
+  "CommunityPost": 18,
+  "CommunityUpload": 19,
+  "RescueAnimal": 9,
+  "Order": 0,
+  "codex_load_": {
+    "User": 0,
+    "Product": 0,
+    "Category": 0,
+    "CommunityPost": 0
+  },
+  "codex_test_": {
+    "User": 0,
+    "Product": 0,
+    "Category": 0,
+    "CommunityPost": 0
+  },
+  "staff": {
+    "id": "8b2226a7-4bff-445f-97ba-8d3a9fbd50bf",
+    "role": "warehouse_staff",
+    "permissions": [
+      "customer_support",
+      "platform_manage",
+      "rescue_care",
+      "rescue_finance",
+      "rescue_manage",
+      "warehouse"
+    ]
+  },
+  "all_sample_objects_readable": true,
+  "unreferenced_jpg_files": []
+}

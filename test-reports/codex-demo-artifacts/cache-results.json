@@ -1,0 +1,30 @@
+[
+  {
+    "path": "/",
+    "new_data": true
+  },
+  {
+    "path": "/shop",
+    "new_data": true
+  },
+  {
+    "path": "/c/thuc-an-hat",
+    "new_data": true
+  },
+  {
+    "path": "/c/phu-kien",
+    "new_data": true
+  },
+  {
+    "path": "/tram-cuu-ho",
+    "new_data": true
+  },
+  {
+    "path": "/",
+    "fresh_after_seconds": 3.07
+  },
+  {
+    "path": "/shop",
+    "fresh_after_seconds": 3.11
+  }
+]

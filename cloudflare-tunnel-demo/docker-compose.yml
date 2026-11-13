@@ -3,12 +3,10 @@ services:
     image: cloudflare/cloudflared:latest
     container_name: ps_project_cloudflared
     restart: unless-stopped
-    # Quick tunnel: tạo URL ngẫu nhiên *.trycloudflare.com, không cần token
-    command:
-      - "tunnel"
-      - "--url"
-      - "http://nginx:80"
-      - "--no-autoupdate"
+    # Named tunnel cho gaumeoshop.com; token nam trong .env (khong commit)
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
     networks:
       - ps_project_default
 

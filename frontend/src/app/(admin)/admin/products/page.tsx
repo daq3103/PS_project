@@ -2,10 +2,13 @@
 import { DeleteRecordButton } from "@/components/admin/DeleteRecordButton";
 import { ValidatedForm } from "@/components/ValidatedForm";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ProductVideoEditor } from "@/components/admin/ProductVideoEditor";
+import { ProductDescription, VIDEO_MARKER } from "@/components/ProductDescription";
 import Link from "next/link";
 import {
   api,
+  ApiError,
   type CategoryDto,
   type ProductDto,
   type ProductImageOut,
@@ -22,6 +25,7 @@ import { FilterBar, FilterField } from "@/components/admin/FilterBar";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { CategoryCreateForm } from "@/components/admin/CategoryCreateForm";
 import { slugify } from "@/lib/slugify";
+import { checkOriginalPrice, fieldMessages, parseGrams, parseMoney } from "@/lib/form-errors";
 
 const PET_OPTIONS = [
   { value: "both", label: "Chó & mèo" },
@@ -245,6 +249,7 @@ export default function AdminProductsPage() {
 
       {selected && (
         <ProductEditDrawer
+          key={selected.id}
           product={selected}
           categories={categories}
           onClose={() => setSelected(null)}
@@ -277,22 +282,45 @@ function CreateProductForm({
   const [variantTitle, setVariantTitle] = useState("Mặc định");
   const [unit, setUnit] = useState("cái");
   const [price, setPrice] = useState("");
+  const [originalPrice, setOriginalPrice] = useState("");
   const [weight, setWeight] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
+  const edit = (key: string, setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    setFieldErr(current => current[key] ? { ...current, [key]: "" } : current);
+  };
   const activeCategories = categories;
   const selectedCategoryId = activeCategories.some((category) => category.id === categoryId)
     ? categoryId : activeCategories[0]?.id ?? "";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
     setError("");
+    const problems: Record<string, string> = {};
+    const labels: Record<string, string> = { category: "Danh mục", name: "Tên sản phẩm", slug: "Tên trong đường dẫn", unit: "Đơn vị", price: "Giá bán", originalPrice: "Giá gốc", weight: "Cân nặng (g)" };
+    if (!selectedCategoryId) problems.category = "Hãy tạo danh mục trước khi thêm sản phẩm.";
+    if (!name.trim()) problems.name = "Vui lòng nhập tên sản phẩm.";
+    else if (!slug.trim() && !slugify(name)) problems.slug = "Tên sản phẩm cần có chữ hoặc số để tạo đường dẫn.";
+    if (!unit.trim()) problems.unit = "Hãy nhập đơn vị bán và nhập kho (ví dụ: cái, túi, kg).";
+    const priceResult = parseMoney(price, "giá bán");
+    if (priceResult.error) problems.price = priceResult.error;
+    let originalResult: { value?: number; error?: string } = {};
+    if (originalPrice.trim()) {
+      originalResult = parseMoney(originalPrice, "giá gốc");
+      problems.originalPrice = originalResult.error ?? checkOriginalPrice(priceResult.value, originalResult.value) ?? "";
+    }
+    const weightResult = parseGrams(weight);
+    if (weightResult.error) problems.weight = weightResult.error;
+    const bad = Object.keys(problems).filter(key => problems[key]);
+    setFieldErr(problems);
+    if (bad.length) {
+      setError(`Có ${bad.length} mục cần sửa: ${bad.map(key => labels[key]).join(", ")}. Xem chữ đỏ dưới từng ô.`);
+      return;
+    }
+    setSaving(true);
     try {
-      if (!selectedCategoryId) throw new Error("Hãy tạo danh mục trước khi thêm sản phẩm.");
-      if (!slug.trim() && !slugify(name)) throw new Error("Tên sản phẩm cần có chữ hoặc số.");
-      if (!unit.trim()) throw new Error("Hãy nhập đơn vị bán và nhập kho.");
-      if (Number(price) < 0 || Number(weight) <= 0) throw new Error("Kiểm tra lại giá và cân nặng.");
       const product = await api.createProduct({
         category_id: selectedCategoryId,
         name: name.trim(),
@@ -307,8 +335,9 @@ function CreateProductForm({
             sku: sku.trim() || `SKU-${Date.now()}`,
             title: variantTitle.trim() || "Mặc định",
             options: { unit: unit.trim() },
-            price: Number(price),
-            weight_grams: Number(weight),
+            price: priceResult.value!,
+            compare_at_price: originalPrice.trim() ? originalResult.value! : null,
+            weight_grams: weightResult.value!,
             is_active: true,
           },
         ],
@@ -320,9 +349,20 @@ function CreateProductForm({
       setSku("");
       setUnit("cái");
       setPrice("");
+      setOriginalPrice("");
       setWeight("");
       onCreated(product);
     } catch (err) {
+      if (err instanceof ApiError && err.fieldErrors.length) {
+        const byField = fieldMessages(err.fieldErrors);
+        const map: Record<string, string> = { category_id: "category", name: "name", slug: "slug", brand: "brand", sku: "sku", title: "variantTitle", price: "price", compare_at_price: "originalPrice", weight_grams: "weight" };
+        setFieldErr(Object.fromEntries(Object.entries(map).filter(([api]) => byField[api]).map(([api, key]) => [key, byField[api]])));
+      }
+      if (err instanceof ApiError && err.status === 409) {
+        // Duplicate name / SKU: point at the matching input.
+        if (/mã hàng/i.test(err.message)) setFieldErr({ sku: err.message });
+        else if (/tồn tại/i.test(err.message)) setFieldErr({ name: err.message, slug: err.message });
+      }
       setError(err instanceof Error ? err.message : "Tạo sản phẩm thất bại");
     } finally {
       setSaving(false);
@@ -355,14 +395,15 @@ function CreateProductForm({
         <Field
           label="Tên sản phẩm"
           value={name}
-          onChange={(v) => {
+          error={fieldErr.name}
+          onChange={edit("name", (v) => {
             setName(v);
             if (!slugEdited) setSlug(slugify(v));
-          }}
+          })}
           required
         />
-        <Field label="Tên trong đường dẫn" value={slug} onChange={value => { setSlug(value); setSlugEdited(Boolean(value)); }} />
-        <Field label="Thương hiệu" value={brand} onChange={setBrand} />
+        <Field label="Tên trong đường dẫn" value={slug} error={fieldErr.slug} onChange={edit("slug", value => { setSlug(value); setSlugEdited(Boolean(value)); })} />
+        <Field label="Thương hiệu" value={brand} error={fieldErr.brand} onChange={edit("brand", setBrand)} />
         <label className="text-sm">
           <span className="text-ink-muted">Loại thú</span>
           <select
@@ -390,16 +431,18 @@ function CreateProductForm({
           </select>
         </label>
         <div className="sm:col-span-2"><Field label="Mô tả ngắn" value={shortDesc} onChange={setShortDesc} /></div>
-        <Field label="Mã hàng" value={sku} onChange={setSku} />
-        <Field label="Tên biến thể" value={variantTitle} onChange={setVariantTitle} />
-        <UnitField value={unit} onChange={setUnit} />
-        <Field label="Giá (đ)" value={price} onChange={setPrice} type="number" required />
-        <Field label="Cân nặng (g)" value={weight} onChange={setWeight} type="number" required />
+        <Field label="Mã hàng" value={sku} error={fieldErr.sku} onChange={edit("sku", setSku)} />
+        <Field label="Tên biến thể" value={variantTitle} error={fieldErr.variantTitle} onChange={edit("variantTitle", setVariantTitle)} />
+        <UnitField value={unit} onChange={edit("unit", setUnit)} error={fieldErr.unit} />
+        <Field label="Giá bán hiện tại (đ)" value={price} error={fieldErr.price} onChange={edit("price", setPrice)} inputMode="numeric" required />
+        <Field label="Giá gốc (đ, không bắt buộc)" value={originalPrice} error={fieldErr.originalPrice} onChange={edit("originalPrice", setOriginalPrice)} inputMode="numeric" />
+        <p className="text-xs text-ink-muted sm:col-span-2">Ví dụ: giá gốc 100.000đ, giá bán 80.000đ sẽ hiện giảm 20%. Xóa giá gốc để bỏ nhãn giảm.</p>
+        <Field label="Cân nặng (g)" value={weight} error={fieldErr.weight} hint="Nhập theo gam, ví dụ 3,8 kg = 3800" onChange={edit("weight", setWeight)} inputMode="numeric" required />
       </div>
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
       <button
         type="submit"
-        disabled={saving || !selectedCategoryId}
+        disabled={saving}
         className="mt-4 w-full rounded-full bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-forest-deep disabled:opacity-50"
       >
         {saving ? "Đang lưu…" : "Tạo sản phẩm"}
@@ -423,6 +466,7 @@ function ProductEditDrawer({
   const [tab, setTab] = useState<"info" | "variants" | "images">("info");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [infoErr, setInfoErr] = useState<Record<string, string>>({});
 
   // info fields
   const [name, setName] = useState(product.name);
@@ -437,11 +481,29 @@ function ProductEditDrawer({
   const [categoryId, setCategoryId] = useState(product.category_id);
   const [shortDesc, setShortDesc] = useState(product.short_description ?? "");
   const [description, setDescription] = useState(product.description ?? "");
+  const [videoUrl, setVideoUrl] = useState(product.video_url ?? null);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+
+  function insertVideo() {
+    if (description.includes(VIDEO_MARKER)) return;
+    const position = descriptionRef.current?.selectionStart ?? description.length;
+    setDescription(description.slice(0, position) + "\n" + VIDEO_MARKER + "\n" + description.slice(position));
+    descriptionRef.current?.focus();
+  }
+
 
   async function saveInfo(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
     setError("");
+    if (!name.trim() || !slug.trim()) {
+      setInfoErr({ ...(!name.trim() ? { name: "Vui lòng nhập tên sản phẩm." } : {}), ...(!slug.trim() ? { slug: "Vui lòng nhập tên trong đường dẫn." } : {}) });
+      setError(`Có mục cần sửa: ${[!name.trim() && "Tên", !slug.trim() && "Tên trong đường dẫn"].filter(Boolean).join(", ")}.`);
+      return;
+    }
+    setInfoErr({});
+    setSaving(true);
     const body: ProductUpdateIn = {
       name: name.trim(),
       slug: slug.trim(),
@@ -456,6 +518,14 @@ function ProductEditDrawer({
       await api.updateProduct(product.id, body);
       onSaved();
     } catch (err) {
+      if (err instanceof ApiError) {
+        const byField = fieldMessages(err.fieldErrors);
+        setInfoErr({
+          ...(byField.name ? { name: byField.name } : {}), ...(byField.slug ? { slug: byField.slug } : {}),
+          ...(byField.brand ? { brand: byField.brand } : {}), ...(byField.short_description ? { short: byField.short_description } : {}),
+          ...(err.status === 409 ? { name: err.message, slug: err.message } : {}),
+        });
+      }
       setError(err instanceof Error ? err.message : "Lưu thất bại");
     } finally {
       setSaving(false);
@@ -474,6 +544,7 @@ function ProductEditDrawer({
             <button
               key={t.key}
               type="button"
+              disabled={videoBusy}
               onClick={() => setTab(t.key as typeof tab)}
               className={`border-b-2 px-1 py-2 transition ${
                 tab === t.key
@@ -505,9 +576,9 @@ function ProductEditDrawer({
               ))}
             </select>
           </label>
-          <Field label="Tên" value={name} onChange={setName} required />
-          <Field label="Tên trong đường dẫn" value={slug} onChange={setSlug} required />
-          <Field label="Thương hiệu" value={brand} onChange={setBrand} />
+          <Field label="Tên" value={name} error={infoErr.name} onChange={setName} required />
+          <Field label="Tên trong đường dẫn" value={slug} error={infoErr.slug} onChange={setSlug} required />
+          <Field label="Thương hiệu" value={brand} error={infoErr.brand} onChange={setBrand} />
           <label className="text-sm">
             <span className="text-ink-muted">Loại thú</span>
             <select
@@ -535,23 +606,31 @@ function ProductEditDrawer({
             </select>
           </label>
           <div className="sm:col-span-2">
-            <Field label="Mô tả ngắn" value={shortDesc} onChange={setShortDesc} />
+            <Field label="Mô tả ngắn" value={shortDesc} error={infoErr.short} onChange={setShortDesc} />
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm">
               <span className="text-ink-muted">Mô tả chi tiết</span>
               <textarea
+                ref={descriptionRef}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={5}
                 className="mt-1 block w-full rounded-sm border border-line bg-paper px-2 py-1.5"
               />
             </label>
+            <div className="mt-3">
+              <ProductVideoEditor productId={product.id} title={name} videoUrl={videoUrl}
+                onChange={url => { setVideoUrl(url); onSaved(); }} onBusy={setVideoBusy}
+                onInsert={insertVideo} inserted={description.includes(VIDEO_MARKER)} />
+            </div>
+            <button type="button" onClick={() => setPreview(value => !value)} className="mt-3 text-forest underline">{preview ? "Đóng xem trước" : "Xem trước mô tả"}</button>
+            {preview && <div className="mt-3 rounded-lg border border-line p-4"><ProductDescription description={description} videoUrl={videoUrl} title={name} /></div>}
           </div>
           <div className="sm:col-span-2">
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || videoBusy}
               className="rounded-full bg-forest px-5 py-2 text-sm font-medium text-white hover:bg-forest-deep disabled:opacity-50"
             >
               {saving ? "Đang lưu…" : "Lưu thông tin"}
@@ -574,6 +653,10 @@ function VariantsPanel({ product, onSaved }: { product: ProductDto; onSaved: () 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [vErr, setVErr] = useState<Record<string, string>>({});
+  const [priceText, setPriceText] = useState("0");
+  const [originalText, setOriginalText] = useState("");
+  const [weightText, setWeightText] = useState("500");
   const [newVariant, setNewVariant] = useState<Partial<VariantCreateInType>>({
     sku: "",
     title: "",
@@ -584,14 +667,19 @@ function VariantsPanel({ product, onSaved }: { product: ProductDto; onSaved: () 
   });
 
   async function updateVariant(v: VariantDto) {
-    setSaving(true);
     setError("");
+    if (!Number.isInteger(v.price) || v.price < 0) { setError("Giá bán phải là số nguyên (đồng), không âm."); return; }
+    if (v.compare_at_price != null && !Number.isInteger(v.compare_at_price)) { setError("Giá gốc phải là số nguyên (đồng), hoặc để trống nếu không giảm giá."); return; }
+    const originalProblem = checkOriginalPrice(v.price, v.compare_at_price);
+    if (originalProblem) { setError(originalProblem); return; }
+    setSaving(true);
     try {
       const saved = await api.updateVariant(v.id, {
         sku: v.sku,
         title: v.title,
         options: { ...v.options, unit: v.options?.unit?.trim() || "cái" },
         price: v.price,
+        compare_at_price: v.compare_at_price ?? null,
         weight_grams: v.weight_grams,
         is_active: v.is_active,
       });
@@ -607,21 +695,50 @@ function VariantsPanel({ product, onSaved }: { product: ProductDto; onSaved: () 
 
   async function createVariant(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
     setError("");
+    const problems: Record<string, string> = {};
+    const priceResult = parseMoney(priceText, "giá bán");
+    if (priceResult.error) problems.price = priceResult.error;
+    let originalValue: number | null = null;
+    if (originalText.trim()) {
+      const result = parseMoney(originalText, "giá gốc");
+      problems.original = result.error ?? checkOriginalPrice(priceResult.value, result.value) ?? "";
+      originalValue = result.value ?? null;
+    }
+    const weightResult = parseGrams(weightText);
+    if (weightResult.error) problems.weight = weightResult.error;
+    const bad = Object.entries(problems).filter(([, message]) => message);
+    setVErr(problems);
+    if (bad.length) {
+      const names: Record<string, string> = { price: "Giá bán", original: "Giá gốc", weight: "Cân nặng (g)" };
+      setError(`Có ${bad.length} mục cần sửa: ${bad.map(([key]) => names[key]).join(", ")}. Xem chữ đỏ dưới từng ô.`);
+      return;
+    }
+    setSaving(true);
     try {
       const created = await api.createVariant(product.id, {
         sku: newVariant.sku ?? `SKU-${Date.now()}`,
         title: newVariant.title ?? "Mới",
         options: { ...newVariant.options, unit: newVariant.options?.unit?.trim() || "cái" },
-        price: Number(newVariant.price) || 0,
-        weight_grams: Number(newVariant.weight_grams) || 500,
+        price: priceResult.value!,
+        compare_at_price: originalValue,
+        weight_grams: weightResult.value!,
         is_active: true,
       });
       setVariants(current => [...current, created]);
       setNewVariant({ sku: "", title: "", options: { unit: "cái" }, price: 0, weight_grams: 500, is_active: true });
+      setPriceText("0"); setOriginalText(""); setWeightText("500"); setVErr({});
       onSaved();
     } catch (err) {
+      if (err instanceof ApiError) {
+        const byField = fieldMessages(err.fieldErrors);
+        setVErr({
+          ...(byField.price ? { price: byField.price } : {}), ...(byField.compare_at_price ? { original: byField.compare_at_price } : {}),
+          ...(byField.weight_grams ? { weight: byField.weight_grams } : {}),
+          ...(byField.sku ? { sku: byField.sku } : {}), ...(byField.title ? { title: byField.title } : {}),
+          ...(err.status === 409 && /mã hàng/i.test(err.message) ? { sku: err.message } : {}),
+        });
+      }
       setError(err instanceof Error ? err.message : "Tạo thất bại");
     } finally {
       setSaving(false);
@@ -631,7 +748,7 @@ function VariantsPanel({ product, onSaved }: { product: ProductDto; onSaved: () 
   return (
     <div className="space-y-4">
       {error && <p className="text-sm text-danger">{error}</p>}
-      <div className="overflow-hidden rounded-sm border border-line bg-surface">
+      <div className="overflow-x-auto rounded-sm border border-line bg-surface">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line bg-forest/5">
             <tr>
@@ -659,7 +776,7 @@ function VariantsPanel({ product, onSaved }: { product: ProductDto; onSaved: () 
                   <td className="px-3 py-2 font-mono">{v.sku}</td>
                   <td className="px-3 py-2">{v.title}</td>
                   <td className="px-3 py-2">{v.options?.unit || "cái"}</td>
-                  <td className="px-3 py-2">{formatVnd(v.price)}</td>
+                  <td className="px-3 py-2">{v.compare_at_price != null && v.compare_at_price > v.price && <del className="mr-2 text-xs text-ink-muted">{formatVnd(v.compare_at_price)}</del>}<span className="font-semibold">{formatVnd(v.price)}</span></td>
                   <td className="px-3 py-2">{v.cached_available_qty} {v.options?.unit || "cái"}</td>
                   <td className="px-3 py-2">
                     <StatusBadge status={v.is_active ? "active" : "hidden"} />
@@ -686,28 +803,35 @@ function VariantsPanel({ product, onSaved }: { product: ProductDto; onSaved: () 
           <Field
             label="Mã hàng"
             value={newVariant.sku ?? ""}
+            error={vErr.sku}
             onChange={(s) => setNewVariant((v) => ({ ...v, sku: s }))}
             required
           />
           <Field
             label="Tên"
             value={newVariant.title ?? ""}
+            error={vErr.title}
             onChange={(s) => setNewVariant((v) => ({ ...v, title: s }))}
             required
           />
           <UnitField value={newVariant.options?.unit ?? "cái"} onChange={(unit) => setNewVariant((v) => ({ ...v, options: { ...v.options, unit } }))} />
           <Field
-            label="Giá"
-            value={String(newVariant.price ?? 0)}
-            onChange={(s) => setNewVariant((v) => ({ ...v, price: Number(s) }))}
-            type="number"
+            label="Giá bán hiện tại (đ)"
+            value={priceText}
+            error={vErr.price}
+            onChange={s => { setPriceText(s); setVErr(c => ({ ...c, price: "" })); }}
+            inputMode="numeric"
             required
           />
+          <Field label="Giá gốc (đ, không bắt buộc)" inputMode="numeric" value={originalText} error={vErr.original} onChange={s => { setOriginalText(s); setVErr(c => ({ ...c, original: "" })); }} />
+          <p className="text-xs text-ink-muted sm:col-span-2">Giá gốc cao hơn giá bán sẽ hiển thị giảm giá. Để trống giá gốc nếu không giảm.</p>
           <Field
             label="Cân nặng (g)"
-            value={String(newVariant.weight_grams ?? 500)}
-            onChange={(s) => setNewVariant((v) => ({ ...v, weight_grams: Number(s) }))}
-            type="number"
+            value={weightText}
+            error={vErr.weight}
+            hint="Nhập theo gam, ví dụ 3,8 kg = 3800"
+            onChange={s => { setWeightText(s); setVErr(c => ({ ...c, weight: "" })); }}
+            inputMode="numeric"
             required
           />
         </div>
@@ -755,10 +879,16 @@ function VariantEditRow({
       <td className="px-3 py-2">
         <input
           type="number"
+          aria-label="Giá bán hiện tại"
+          min={0}
+          step={1}
           value={v.price}
           onChange={(e) => setV({ ...v, price: Number(e.target.value) })}
           className="w-24 rounded-sm border border-line bg-paper px-2 py-1"
         />
+        <label className="mt-2 block text-xs text-ink-muted">Giá gốc (đ)
+          <input type="number" aria-label="Giá gốc" min={0} step={1} placeholder="Không giảm" value={v.compare_at_price ?? ""} onChange={e => setV({...v, compare_at_price: e.target.value.trim() ? Number(e.target.value) : null})} className="mt-1 block w-28 rounded-sm border border-line bg-paper px-2 py-1" />
+        </label>
       </td>
       <td className="px-3 py-2 text-ink-muted">{v.cached_available_qty} {v.options?.unit || "cái"}</td>
       <td className="px-3 py-2">
@@ -911,10 +1041,11 @@ function ImagesPanel({ product, onSaved }: { product: ProductDto; onSaved: () =>
   );
 }
 
-function UnitField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+function UnitField({ value, onChange, error }: { value: string; onChange: (value: string) => void; error?: string }) {
   return <label className="block text-sm">
     <span className="text-ink-muted">Đơn vị bán / nhập kho</span>
-    <input value={value} onChange={event => onChange(event.target.value)} list="product-units" required maxLength={30} placeholder="cái, chiếc, túi, tải, kg…" className="mt-1 block w-full rounded-sm border border-line bg-paper px-2 py-1.5 outline-none focus:border-moss" />
+    <input value={value} onChange={event => onChange(event.target.value)} list="product-units" required maxLength={30} placeholder="cái, chiếc, túi, tải, kg…" className={`mt-1 block w-full rounded-sm border bg-paper px-2 py-1.5 outline-none focus:border-moss ${error ? "border-danger" : "border-line"}`} />
+    {error && <span data-field-error className="mt-1 block text-xs text-danger">{error}</span>}
     <datalist id="product-units">{["cái", "chiếc", "túi", "tải", "kg", "g", "hộp", "chai", "gói", "bộ"].map(unit => <option key={unit} value={unit} />)}</datalist>
   </label>;
 }
@@ -925,23 +1056,33 @@ function Field({
   onChange,
   type = "text",
   required,
+  error,
+  hint,
+  inputMode,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
   required?: boolean;
+  error?: string;
+  hint?: string;
+  inputMode?: "numeric" | "decimal" | "text";
 }) {
   return (
     <label className="block text-sm">
       <span className="text-ink-muted">{label}</span>
       <input
         type={type}
+        inputMode={inputMode}
         value={value}
         required={required}
+        aria-invalid={error ? true : undefined}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 block w-full rounded-sm border border-line bg-paper px-2 py-1.5 outline-none focus:border-moss"
+        className={`mt-1 block w-full rounded-sm border bg-paper px-2 py-1.5 outline-none focus:border-moss ${error ? "border-danger" : "border-line"}`}
       />
+      {error ? <span data-field-error className="mt-1 block text-xs text-danger">{error}</span>
+        : hint ? <span className="mt-1 block text-xs text-ink-muted">{hint}</span> : null}
     </label>
   );
 }

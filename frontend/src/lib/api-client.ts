@@ -1,4 +1,7 @@
 import { readCookie } from "./format";
+import { notify } from "./notifications";
+import type { FieldError } from "./form-errors";
+import { feedbackKey, isFeedbackAction, notifyActionSuccess } from "./action-feedback";
 import type { SystemReport, TrafficReport } from "./analytics";
 
 const SERVER_API =
@@ -16,6 +19,7 @@ export type VariantDto = {
   title: string;
   options: Record<string, string>;
   price: number;
+  compare_at_price?: number | null;
   weight_grams: number;
   length_cm: number;
   width_cm: number;
@@ -48,6 +52,7 @@ export type ProductDto = {
   life_stage?: string | null;
   short_description: string | null;
   description: string | null;
+  video_url?: string | null;
   status: string;
   has_expiry: boolean;
   variants: VariantDto[];
@@ -61,6 +66,8 @@ export type CategoryDto = {
   sort_order: number;
   is_active: boolean;
   show_in_nav: boolean;
+  background_image_key?: string | null;
+  background_image_url?: string | null;
 };
 
 export type ShopNavItem = { key: string; label: string; href: string; visible: boolean };
@@ -137,13 +144,15 @@ export function refreshSession(): Promise<boolean> {
   return sessionRefresh;
 }
 
-function readableApiError(detail: unknown, fallback: string): string {
+function readableApiError(detail: unknown, fallback: string, specific = false): string {
+  // Validation messages produced by our API (already specific, plain Vietnamese).
+  if (specific && typeof detail === "string" && detail.trim()) return detail.trim();
   if (Array.isArray(detail)) {
     const labels: Record<string, string> = {
       recipient_name: "Người nhận", recipient_phone: "SĐT người nhận", province_name: "Tỉnh / TP",
       district_name: "Quận / Huyện", ward_name: "Phường / Xã", street_address: "Địa chỉ",
       customer_phone: "Số điện thoại", phone: "Số điện thoại", contact_phone: "Điện thoại",
-      customer_name: "Họ tên", full_name: "Họ tên", full_address: "Địa chỉ",
+      customer_name: "Họ tên", full_name: "Họ tên", full_address: "Địa chỉ", shipping_address: "Địa chỉ nhận hàng",
       location_detail: "Địa điểm công khai", title: "Tiêu đề", event_at: "Thời gian",
     };
     const fields = detail.flatMap(issue => {
@@ -164,7 +173,9 @@ function readableApiError(detail: unknown, fallback: string): string {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public readonly status: number) { super(message); this.name = "ApiError"; }
+  constructor(message: string, public readonly status: number, public readonly fieldErrors: FieldError[] = []) {
+    super(message); this.name = "ApiError";
+  }
 }
 
 async function apiFetch<T>(
@@ -183,17 +194,24 @@ async function apiFetch<T>(
     if (csrf) headers.set("X-CSRF-Token", csrf);
   }
 
-  const res = await fetch(`${apiBase()}${path}`, {
-    ...init,
-    headers,
-    credentials: "include",
-    cache: init?.cache,
-    next: init?.nextTags
-      ? { revalidate: init.revalidate ?? 60, tags: init.nextTags }
-      : init?.cache === "no-store"
-        ? undefined
-        : { revalidate: init?.revalidate ?? 60 },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${apiBase()}${path}`, {
+      ...init,
+      headers,
+      credentials: "include",
+      cache: init?.cache,
+      next: init?.nextTags
+        ? { revalidate: init.revalidate ?? 60, tags: init.nextTags }
+        : init?.cache === "no-store"
+          ? undefined
+          : { revalidate: init?.revalidate ?? 60 },
+    });
+  } catch {
+    const message = "Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.";
+    if (isFeedbackAction(path, method)) notify(message, "error", feedbackKey(path));
+    throw new ApiError(message, 0);
+  }
 
   if (!retried && typeof window !== "undefined" && readCookie("session_present") &&
       !["/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/register", "/api/v1/auth/refresh"].includes(path) &&
@@ -208,16 +226,29 @@ async function apiFetch<T>(
       : res.status === 429 ? "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút."
       : res.status >= 500 ? "Hệ thống đang bận. Vui lòng thử lại sau."
       : "Không thực hiện được yêu cầu. Vui lòng kiểm tra thông tin và thử lại.";
+    let fieldErrors: FieldError[] = [];
     try {
       const body = await res.json();
-      if (body?.detail) detail = readableApiError(body.detail, detail);
+      if (Array.isArray(body?.errors) && res.status === 422) fieldErrors = body.errors;
+      if (body?.detail) detail = readableApiError(body.detail, detail, fieldErrors.length > 0);
     } catch {
       /* ignore */
     }
-    throw new ApiError(detail, res.status);
+    if (isFeedbackAction(path, method)) notify(detail, "error", feedbackKey(path));
+    throw new ApiError(detail, res.status, fieldErrors);
   }
-  if (res.status === 204) return undefined as T;
-  const data = await res.json() as T;
+  if (res.status === 204) {
+    notifyActionSuccess(path, method, init?.body);
+    return undefined as T;
+  }
+  let data: T;
+  try { data = await res.json() as T; }
+  catch {
+    const message = "Chưa xác minh được kết quả. Vui lòng kiểm tra thông tin trước khi thử lại.";
+    if (isFeedbackAction(path, method)) notify(message, "error", feedbackKey(path));
+    throw new ApiError(message, res.status);
+  }
+  notifyActionSuccess(path, method, init?.body, data);
   if (typeof window !== "undefined" && path.startsWith("/api/v1/cart") &&
       data && typeof data === "object" && "item_count" in data) {
     window.dispatchEvent(new CustomEvent("petshop:cart", { detail: data }));
@@ -237,7 +268,17 @@ async function rescueRequest<T>(path:string,body?:unknown,method="POST"):Promise
   rescuePendingKeys.delete(scope);return result;
 }
 
+export type HomeBannerSlide = {id: string; image_key: string; image_url: string; alt_text: string; href: string; is_active: boolean};
+export type HomeBannerSettings = {enabled: boolean; interval_seconds: number; slides: HomeBannerSlide[]};
+
 export const api = {
+  homeBanners: () => apiFetch<HomeBannerSettings>("/api/v1/home-banners", {nextTags: ["home-banners"], revalidate: 60}),
+  adminHomeBanners: () => apiFetch<HomeBannerSettings>("/api/v1/admin/home-banners", {cache: "no-store"}),
+  saveHomeBanners: (body: HomeBannerSettings) => apiFetch<HomeBannerSettings>("/api/v1/admin/home-banners", {method: "PUT", body: JSON.stringify(body)}),
+  uploadHomeBanner: (file: File) => {
+    const body = new FormData(); body.append("file", file);
+    return apiFetch<{image_key: string; image_url: string; width: number; height: number}>("/api/v1/admin/home-banners/images", {method: "POST", body});
+  },
   stockAlerts: () => apiFetch<{id:string; product_name:string; title:string; sku:string; quantity:number; threshold:number}[]>("/api/v1/admin/stock-alerts", { cache: "no-store" }),
   salesReport: (from = "", to = "") => apiFetch<SalesReport>(`/api/v1/admin/reports/sales?${new URLSearchParams({ ...(from ? {date_from: from} : {}), ...(to ? {date_to: to} : {}) })}`, { cache: "no-store" }),
   shopOverview: () => apiFetch<ShopOverview>("/api/v1/admin/reports/overview", { cache: "no-store" }),
@@ -260,14 +301,36 @@ export const api = {
   saveShopNavigation: (items: ShopNavItem[]) => apiFetch<ShopNavItem[]>("/api/v1/admin/shop/navigation", {
     method: "PUT", body: JSON.stringify({ items }), cache: "no-store",
   }),
+  adminShopShipping: () =>
+    apiFetch<{ shipping_base_fee: number; shipping_per_kg_fee: number }>("/api/v1/admin/shop/shipping", {
+      cache: "no-store",
+    }),
+  saveShopShipping: (body: { shipping_base_fee: number; shipping_per_kg_fee: number }) =>
+    apiFetch<{ shipping_base_fee: number; shipping_per_kg_fee: number }>("/api/v1/admin/shop/shipping", {
+      method: "PUT", body: JSON.stringify(body), cache: "no-store",
+    }),
   createCategory: (body: { name: string; slug: string; parent_id?: string | null; sort_order?: number; is_active?: boolean }) =>
     apiFetch<CategoryDto>("/api/v1/categories", {
       method: "POST", body: JSON.stringify(body), cache: "no-store",
     }),
-  updateCategory: (id: string, body: { name?: string; sort_order?: number; is_active?: boolean; show_in_nav?: boolean }) =>
+  updateCategory: (id: string, body: {
+    name?: string;
+    sort_order?: number;
+    is_active?: boolean;
+    show_in_nav?: boolean;
+    background_image_key?: string | null;
+  }) =>
     apiFetch<CategoryDto>(`/api/v1/categories/${id}`, {
       method: "PATCH", body: JSON.stringify(body), cache: "no-store",
     }),
+  uploadCategoryBackground: (categoryId: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return apiFetch<{ image_key: string; image_url: string; width: number; height: number }>(
+      `/api/v1/admin/catalog/categories/${categoryId}/background-image`,
+      { method: "POST", body, cache: "no-store" },
+    );
+  },
   adminListProducts: (qs: string) =>
     apiFetch<ProductDto[]>(`/api/v1/admin/catalog/products?${qs}`, { cache: "no-store" }),
   listProducts: (qs: string) =>
@@ -284,6 +347,7 @@ export const api = {
       cached_available_qty: number;
       nearest_expiry_date: string | null;
       price: number;
+      compare_at_price?: number | null;
       is_active: boolean;
     }> }>(`/api/v1/products/${productId}/stock`, { cache: "no-store" }),
   getCategoryBySlug: (slug: string) =>
@@ -368,6 +432,16 @@ export const api = {
       body: JSON.stringify(body),
       cache: "no-store",
     }),
+  productVideoStatus: (id: string) =>
+    apiFetch<{video_url: string | null; upload_available: boolean; max_bytes: number}>(`/api/v1/admin/products/${id}/video`, {cache: "no-store"}),
+  startProductVideo: (id: string, size: number) =>
+    apiFetch<{upload_id: string; upload_url: string; expires_in: number}>(`/api/v1/admin/products/${id}/video/uploads`, {
+      method: "POST", body: JSON.stringify({size_bytes: size, content_type: "video/mp4"}), cache: "no-store",
+    }),
+  completeProductVideo: (id: string, uploadId: string) =>
+    apiFetch<{video_url: string | null}>(`/api/v1/admin/products/${id}/video/uploads/${uploadId}/complete`, {method: "POST", cache: "no-store"}),
+  deleteProductVideo: (id: string) =>
+    apiFetch<void>(`/api/v1/admin/products/${id}/video`, {method: "DELETE", cache: "no-store"}),
   createVariant: (productId: string, body: VariantCreateIn) =>
     apiFetch<VariantDto>(`/api/v1/products/${productId}/variants`, {
       method: "POST",
@@ -407,7 +481,7 @@ export const api = {
   quoteCheckout: (body: CheckoutRequest) => apiFetch<CheckoutQuote>("/api/v1/checkout/quote", {method: "POST", body: JSON.stringify(body), cache: "no-store"}),
   lookupOrder: (token: string) => apiFetch<TrackedOrderOut>("/api/v1/orders/lookup", {method: "POST", body: JSON.stringify({token}), cache: "no-store"}),
   requestTrackingLink: (order_code: string, email: string) => apiFetch<{message: string}>("/api/v1/orders/tracking-link", {method: "POST", body: JSON.stringify({order_code, email})}),
-  getOrderPayment: (orderId: string) => apiFetch<{status: string; checkout_url?: string | null}>(`/api/v1/orders/${orderId}/payment`, {cache: "no-store"}),
+  getOrderPayment: (orderId: string) => apiFetch<{status: string; order_status: string; payment_status: string; checkout_url: string | null; qr_code_url?: string | null; reservation_expires_at: string | null}>(`/api/v1/orders/${orderId}/payment`, {cache: "no-store"}),
   manualShipment: (orderId: string, body: {carrier_code: string; tracking_code: string; total_weight_grams: number; package_count: number}) => apiFetch(`/api/v1/admin/orders/${orderId}/manual-shipment`, {method: "POST", body: JSON.stringify(body)}),
   confirmManualDelivery: (orderId: string, note: string, codReceived = false, codNote = "") => apiFetch<OrderOut>(`/api/v1/admin/orders/${orderId}/delivered`, {method: "POST", body: JSON.stringify({ note, cod_received: codReceived, cod_note: codNote }), cache: "no-store"}),
   recordCodReceipt: (orderId: string, note: string) => apiFetch<OrderOut>(`/api/v1/admin/orders/${orderId}/cod-receipt`, {method: "POST", body: JSON.stringify({ note }), cache: "no-store"}),
@@ -824,12 +898,14 @@ export type CheckoutRequest = {
   shipping_address: ShippingAddressInput;
   payment_method: "cod" | "vietqr";
   customer_note?: string;
+  items?: Array<{variant_id: string; qty: number}>;
   promo_code?: string;
 };
 
 export type CheckoutResponse = {
   tracking_token?: string;
   id: string;
+  customer_phone?: string;
   order_code: string;
   status: string;
   payment_method: string;
@@ -848,6 +924,7 @@ export type TrackedOrderOut = {
   status: string;
   payment_status: string;
   customer_name: string;
+  customer_phone?: string | null;
   customer_phone_masked: string;
   shipping_address: Record<string, string | undefined>;
   total_amount: number;
@@ -1205,8 +1282,8 @@ export type VariantCreateIn = {
   sku: string;
   title: string;
   price: number;
-  weight_grams: number;
   compare_at_price?: number | null;
+  weight_grams: number;
   options?: Record<string, string>;
   is_active?: boolean;
 };

@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.csrf import CsrfMiddleware
 from app.core.redis import close_redis
+from app.core.validation_errors import install_validation_handlers
 from app.modules.admin.archive_router import router as archive_router
 from app.modules.admin.operations_router import router as operations_router
 from app.modules.admin.reporting_router import router as reporting_router
@@ -50,6 +51,8 @@ app = FastAPI(
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
+
+install_validation_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,

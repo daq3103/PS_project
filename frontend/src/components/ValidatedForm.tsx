@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
+import { notify, dismissNoticeByKey } from "@/lib/notifications";
 
 function errorsIn(form: HTMLFormElement) {
   return Array.from(form.elements).flatMap(element => {
@@ -14,7 +15,10 @@ function errorsIn(form: HTMLFormElement) {
     if (validity.typeMismatch) return [`${name}: ${element.type === "email" ? "Email không đúng định dạng" : "Thông tin không đúng định dạng"}.`];
     if (validity.patternMismatch) return [`${name}: ${element.title || "Thông tin không đúng định dạng"}.`];
     if ("minLength" in element && element.minLength > 0 && element.value.length && element.value.length < element.minLength) return [`${name}: Cần ít nhất ${element.minLength} ký tự.`];
-    if (validity.rangeUnderflow || validity.rangeOverflow || validity.stepMismatch || validity.badInput) return [`${name}: Vui lòng nhập số hợp lệ trong giới hạn cho phép.`];
+    if (validity.badInput) return [`${name}: Chỉ nhập chữ số (không dùng chữ cái hoặc ký tự lạ).`];
+    if (validity.rangeUnderflow) return [`${name}: Giá trị phải từ ${(element as HTMLInputElement).min} trở lên.`];
+    if (validity.rangeOverflow) return [`${name}: Giá trị không được lớn hơn ${(element as HTMLInputElement).max}.`];
+    if (validity.stepMismatch) return [`${name}: ${(element as HTMLInputElement).step === "1" ? "Phải nhập số nguyên, không dùng dấu phẩy hay dấu chấm." : "Giá trị không hợp lệ."}`];
     return [];
   });
 }
@@ -27,10 +31,12 @@ export function ValidatedForm({ onSubmit, onInput, children, ...props }: Compone
     setErrors(next);
     if (next.length) {
       event.preventDefault();
+      notify(next.length === 1 ? next[0] : `Có ${next.length} mục cần kiểm tra. Vui lòng xem các lỗi được đánh dấu trong biểu mẫu.`, "error", "form-validation");
       const form = event.currentTarget;
       requestAnimationFrame(() => form.querySelector('[role="alert"]')?.scrollIntoView({block:"nearest"}));
       return;
     }
+    dismissNoticeByKey("form-validation");
     onSubmit?.(event);
   }}>
     {errors.length > 0 && <ul role="alert" className="col-span-full space-y-1 rounded-xl bg-danger/5 p-3 text-sm text-danger">{errors.map(message => <li key={message}>{message}</li>)}</ul>}

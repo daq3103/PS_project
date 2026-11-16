@@ -5,7 +5,7 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 
 class PetType(StrEnum):
@@ -43,6 +43,16 @@ class CategoryUpdate(BaseModel):
     sort_order: int | None = None
     is_active: bool | None = None
     show_in_nav: bool | None = None
+    background_image_key: str | None = None
+
+    @model_validator(mode="after")
+    def check_background_key(self):
+        key = self.background_image_key
+        if key is not None and not key.startswith("category-backgrounds/"):
+            raise ValueError("Mã ảnh nền danh mục không hợp lệ.")
+        if key is not None and len(key) != len("category-backgrounds/") + 32 + len(".jpg"):
+            raise ValueError("Mã ảnh nền danh mục không hợp lệ.")
+        return self
 
 
 class CategoryOut(BaseModel):
@@ -55,6 +65,8 @@ class CategoryOut(BaseModel):
     sort_order: int
     is_active: bool
     show_in_nav: bool
+    background_image_key: str | None = None
+    background_image_url: str | None = None
     created_at: datetime
 
 
@@ -72,6 +84,15 @@ class VariantCreate(BaseModel):
     cached_available_qty: int = Field(default=0, ge=0)
     nearest_expiry_date: date | None = None
     is_active: bool = True
+
+
+    @field_validator("compare_at_price")
+    @classmethod
+    def check_original_price(cls, value: int | None, info: ValidationInfo):
+        price = info.data.get("price")
+        if value is not None and price is not None and value < price:
+            raise ValueError("Giá gốc phải lớn hơn hoặc bằng giá bán hiện tại. Nếu không giảm giá, hãy để trống ô này.")
+        return value
 
 
 class VariantUpdate(BaseModel):
@@ -179,6 +200,7 @@ class ProductOut(BaseModel):
     has_expiry: bool
     short_description: str | None
     description: str | None
+    video_url: str | None = None
     attributes: dict
     seo_title: str | None
     seo_description: str | None

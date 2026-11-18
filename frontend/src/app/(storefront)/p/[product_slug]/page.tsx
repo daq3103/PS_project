@@ -1,5 +1,6 @@
 import { pageMetadata, productDescription, productImage, productStructuredData } from "@/lib/seo";
-import Image from "next/image";
+import { ProductMediaGallery } from "@/components/ProductMediaGallery";
+import { ProductDescription } from "@/components/ProductDescription";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { VariantStockBox } from "@/components/VariantStockBox";
@@ -38,6 +39,7 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
     cached_available_qty: v.cached_available_qty,
     nearest_expiry_date: v.nearest_expiry_date,
     price: v.price,
+    compare_at_price: v.compare_at_price,
     is_active: v.is_active,
   }));
 
@@ -56,67 +58,13 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
   const minWeight = weights.length ? Math.min(...weights) : 0;
   const maxWeight = weights.length ? Math.max(...weights) : 0;
 
+  const dimensions = activeVariants.map(v => [v.length_cm, v.width_cm, v.height_cm].filter(Boolean).join("×")).filter(Boolean).join(", ");
   const structuredData = productStructuredData(product);
   return (
-    <article className="grid gap-10 md:grid-cols-2">
+    <article className="grid items-start gap-8 md:grid-cols-2">
       {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData).replace(/</g, "\\u003c")}} />}
-      <div className="group relative aspect-[4/5] overflow-hidden rounded-sm bg-forest/10 shadow-sm transition-shadow duration-200 hover:shadow-md">
-        <Image
-          src={productImage(product)}
-          unoptimized
-          alt={product.name}
-          fill
-          priority
-          className="object-cover transition duration-500 group-hover:scale-105"
-          sizes="(max-width: 768px) 100vw, 50vw"
-        />
-      </div>
-      <div>
-        <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-          {product.brand ? <span>{product.brand}</span> : null}
-          {product.brand && product.pet_type ? (
-            <span className="text-line">|</span>
-          ) : null}
-          {product.pet_type ? <span>{PET_LABEL[product.pet_type] ?? product.pet_type}</span> : null}
-        </div>
-        <h1 className="mt-2 font-display text-3xl leading-tight text-ink md:text-4xl">
-          {product.name}
-        </h1>
-        {product.short_description && (
-          <p className="mt-3 text-ink-muted">{product.short_description}</p>
-        )}
-
-        <VariantStockBox productId={product.id} initial={initialStock} />
-
-        <div className="mt-8 space-y-4 border-t border-line pt-6 text-sm">
-          <InfoRow label="Mã sản phẩm" value={product.slug} />
-          {minWeight > 0 && (
-            <InfoRow
-              label="Khối lượng"
-              value={minWeight === maxWeight ? `${minWeight} g` : `${minWeight}-${maxWeight} g`}
-            />
-          )}
-          {activeVariants.length > 0 && (
-            <InfoRow
-              label="Kích cỡ"
-              value={activeVariants
-                .map((v) => [v.length_cm, v.width_cm, v.height_cm].filter(Boolean).join("×"))
-                .filter(Boolean)
-                .join(", ")}
-            />
-          )}
-          {product.life_stage ? <InfoRow label="Giai đoạn" value={product.life_stage} /> : null}
-        </div>
-
-        {product.description && (
-          <div className="mt-8 border-t border-line pt-6">
-            <h2 className="font-display text-xl text-ink">Mô tả</h2>
-            <div className="mt-3 whitespace-pre-line text-sm leading-relaxed text-ink-muted">
-              {product.description}
-            </div>
-          </div>
-        )}
-
+      <div className="min-w-0 space-y-5">
+        <ProductMediaGallery title={product.name} photos={product.images?.length ? [...product.images].sort((a,b) => a.sort_order - b.sort_order).map(image => ({src: image.r2_url, alt: image.alt_text || product.name})) : [{src: productImage(product), alt: product.name}]} />
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           <InfoCard title="Giao hàng">
             <ul className="list-disc space-y-1 pl-4 text-sm text-ink-muted">
@@ -133,6 +81,49 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
             </ul>
           </InfoCard>
         </div>
+
+      </div>
+      <div className="min-w-0 md:row-span-2">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+          {product.brand ? <span>{product.brand}</span> : null}
+          {product.brand && product.pet_type ? (
+            <span className="text-line">|</span>
+          ) : null}
+          {product.pet_type ? <span>{PET_LABEL[product.pet_type] ?? product.pet_type}</span> : null}
+        </div>
+        <h1 className="mt-2 font-display text-3xl leading-tight text-ink md:text-4xl">
+          {product.name}
+        </h1>
+        {product.short_description && (
+          <p className="mt-3 text-ink-muted">{product.short_description}</p>
+        )}
+
+        <VariantStockBox productId={product.id} productSlug={product.slug} initial={initialStock} />
+
+        <div className="mt-8 space-y-4 border-t border-line pt-6 text-sm">
+          <InfoRow label="Mã sản phẩm" value={product.slug} />
+          {minWeight > 0 && (
+            <InfoRow
+              label="Khối lượng"
+              value={minWeight === maxWeight ? `${minWeight} g` : `${minWeight}-${maxWeight} g`}
+            />
+          )}
+          {dimensions && <InfoRow label="Kích cỡ" value={dimensions} />}
+          {product.life_stage ? <InfoRow label="Giai đoạn" value={product.life_stage} /> : null}
+        </div>
+
+      </div>
+
+      <div className="min-w-0">
+        {(product.description || product.video_url) && (
+          <div className="mt-8 border-t border-line pt-6">
+            <h2 className="font-display text-xl text-ink">Mô tả</h2>
+            <div className="mt-3">
+              <ProductDescription description={product.description} videoUrl={product.video_url} title={product.name} />
+            </div>
+          </div>
+        )}
+
       </div>
 
       {relatedProducts.length > 0 && (

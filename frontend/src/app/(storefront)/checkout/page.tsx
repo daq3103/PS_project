@@ -1,15 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { FormEvent, Suspense, useEffect, useId, useRef, useState } from "react";
 import { api, type CheckoutResponse, type CheckoutQuote } from "@/lib/api-client";
 import { CheckoutRegion, useCheckoutRegion } from "@/components/CheckoutRegion";
 import { formatVnd } from "@/lib/format";
+import { deliveryAddressError } from "@/lib/address";
+import { notify, dismissNoticeByKey } from "@/lib/notifications";
 import { contactPhoneError } from "@/lib/phone";
+import { useVisiblePolling } from "@/lib/use-visible-polling";
+import { ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL, notifyPaymentChange } from "@/lib/order-status";
 
-function newIdempotencyKey(): string {
+function newIdempotencyKey(storageKey: string): string {
   if (typeof window !== "undefined") {
-    const pending = sessionStorage.getItem("pethome_pending_checkout");
+    const pending = sessionStorage.getItem(storageKey);
     if (pending) return pending;
   }
   if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
@@ -17,12 +22,39 @@ function newIdempotencyKey(): string {
 }
 
 export default function CheckoutPage() {
-  const [idempotencyKey] = useState(newIdempotencyKey);
+  return <Suspense fallback={<p>Đang tải thanh toán…</p>}><CheckoutRoute /></Suspense>;
+}
+function CheckoutRoute() {
+  const query = useSearchParams().toString();
+  return <CheckoutForm key={query} query={query} />;
+}
+function CheckoutForm({query}: {query: string}) {
+  const params = new URLSearchParams(query);
+  const resumeId = params.get("order_id");
+  const variantId = params.get("buy_now");
+  const qty = Number(params.get("qty"));
+  const productSlug = params.get("product") ?? "";
+  const direct = variantId !== null;
+  const storageKey = direct ? `pethome_pending_checkout:buy-${variantId}-${qty}` : "pethome_pending_checkout";
+  const [selection, setSelection] = useState<{name: string; title: string; price: number} | null>(null);
+  const [selectionError, setSelectionError] = useState("");
+  useEffect(() => {
+    if (!direct) return;
+    let alive = true;
+    if (!variantId || !productSlug || !Number.isInteger(qty) || qty < 1 || qty > 99) { setSelectionError("Thông tin mua ngay không hợp lệ. Vui lòng chọn lại sản phẩm."); return; }
+    api.getProductBySlug(productSlug).then(product => {
+      const variant = product.variants.find(v => v.id === variantId && v.is_active);
+      if (product.status !== "active" || !variant || variant.cached_available_qty < qty) throw new Error("Sản phẩm không còn đủ số lượng. Vui lòng chọn lại.");
+      if (alive) setSelection({name: product.name, title: variant.title, price: variant.price});
+    }).catch(e => { if (alive) setSelectionError(e instanceof Error ? e.message : "Không tải được sản phẩm."); });
+    return () => { alive = false; };
+  }, [direct, variantId, productSlug, qty]);
+  const [idempotencyKey] = useState(() => newIdempotencyKey(storageKey));
+  const edited = useRef({name: false, phone: false, email: false, address: false});
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
-  const emailEdited = useRef(false);
   const [address, setAddress] = useState("");
   const region = useCheckoutRegion();
   const { prefill: prefillRegion } = region;
@@ -30,62 +62,76 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [phoneError, setPhoneError] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [addressError, setAddressError] = useState("");
   const [result, setResult] = useState<CheckoutResponse | null>(null);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
   const [promo, setPromo] = useState("");
   const [onlineAvailable, setOnlineAvailable] = useState(false);
-  const [paymentUrl, setPaymentUrl] = useState("");
+  const [paymentPrepared, setPaymentPrepared] = useState(false);
   useEffect(() => {
-    const pending = sessionStorage.getItem("pethome_pending_checkout");
+    if (resumeId) { api.getOrder(resumeId).then(setResult).catch(e => setError(e instanceof Error ? e.message : "Không tải được đơn hàng.")); return; }
+    const pending = sessionStorage.getItem(storageKey);
     if (pending) api.recoverCheckout(pending).then(order => {
       setResult(order);
-      window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
-      sessionStorage.removeItem("pethome_pending_checkout");
+      if (!direct) window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
+      sessionStorage.removeItem(storageKey);
       sessionStorage.setItem("pethome_latest_order_id", order.id);
     }).catch(() => {});
   }, []);
 
   useEffect(() => { api.checkoutMethods().then(r => setOnlineAvailable(r.methods.some(m => m.id === "vietqr" && m.available))).catch(() => {}); }, []);
-  useEffect(() => {
-    if (!result || result.payment_method !== "vietqr") return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    let attempts = 0;
-    async function check() {
-      try {
-        const response = await api.getOrderPayment(result!.id);
-        if (stopped) return;
-        if (response.checkout_url) { setPaymentUrl(response.checkout_url); return; }
-      } catch { /* A durable job retries independently; the customer can refresh this screen. */ }
-      if (!stopped && ++attempts < 20) timer = setTimeout(check, 3000);
+  const [paymentSyncError, setPaymentSyncError] = useState("");
+  const waitingForPayment = !!result && result.payment_method === "vietqr" && result.status === "pending"
+    && !["paid", "overpaid", "refunded"].includes(result.payment_status);
+  useVisiblePolling(result?.id ?? "", waitingForPayment, result?.qr_code_url ? 3000 : 1000, async isCurrent => {
+    if (!result) return;
+    try {
+      const response = await api.getOrderPayment(result.id);
+      if (!isCurrent()) return;
+      if (response.payment_status) notifyPaymentChange(result, response);
+      setPaymentSyncError("");
+      setPaymentPrepared(Boolean(response.checkout_url));
+      setResult(current => current?.id === result.id ? {
+        ...current, status: response.order_status ?? current.status, payment_status: response.payment_status ?? current.payment_status,
+        reservation_expires_at: response.reservation_expires_at, qr_code_url: response.qr_code_url,
+      } : current);
+    } catch {
+      if (isCurrent()) setPaymentSyncError("Chưa cập nhật được kết quả. Hệ thống sẽ tự kiểm tra lại khi có kết nối.");
     }
-    void check();
-    return () => { stopped = true; clearTimeout(timer); };
-  }, [result]);
+  });
 
   useEffect(() => {
+    let active = true;
     void (async () => {
+      let user;
       try {
         const me = await api.me();
+        if (!active) return;
         if (!me.user) return;
-        if (!emailEdited.current) setEmail(me.user.email || "");
-        const addrs = await api.listAddresses();
-        const d = addrs.find((a) => a.is_default) ?? addrs[0];
-        if (!d) return;
-        setName(d.recipient_name);
-        setPhone(d.recipient_phone);
-        prefillRegion(d.province_name, d.district_name);
-        setAddress(d.full_address || [d.street_address, d.ward_name, d.district_name, d.province_name].filter(Boolean).join(", "));
+        user = me.user;
       } catch {
-        // Guests can proceed without a profile or saved address.
+        return;
+      }
+      if (!edited.current.name) setName(user.full_name || "");
+      if (!edited.current.phone) setPhone(user.phone || "");
+      if (!edited.current.email) { setEmail(user.email || ""); setQuote(null); }
+      try {
+        const addrs = await api.listAddresses();
+        if (!active) return;
+        const saved = addrs.find(a => a.is_default) ?? addrs[0];
+        if (!saved) return;
+        if (!edited.current.name) setName(saved.recipient_name || user.full_name || "");
+        if (!edited.current.phone) setPhone(saved.recipient_phone || user.phone || "");
+        if (!edited.current.address) prefillRegion(saved.province_name, saved.district_name);
+        if (!edited.current.address) setAddress(saved.full_address || [saved.street_address, saved.ward_name, saved.district_name, saved.province_name].filter(Boolean).join(", "));
+        setQuote(null);
+      } catch {
+        // Address book failure must not discard the profile or redirect a signed-in customer.
       }
     })();
+    return () => { active = false; };
   }, [prefillRegion]);
-
-  const canSubmit = useMemo(
-    () => name.trim() && phone.trim() && address.trim().length >= 10,
-    [name, phone, address],
-  );
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -95,14 +141,24 @@ export default function CheckoutPage() {
       e.currentTarget.querySelector<HTMLSelectElement>('[name="shipping_province"]')?.focus();
       return;
     }
-    if (!canSubmit) return;
+    const invalidName = name.trim() ? "" : "Vui lòng nhập họ tên người nhận.";
     const invalidPhone = contactPhoneError(phone);
-    setPhoneError(invalidPhone);
+    const invalidAddress = deliveryAddressError(address);
     const emailControl = (e.currentTarget as HTMLFormElement).elements.namedItem("customer_email");
     const invalidEmail = emailControl instanceof HTMLInputElement && emailControl.validity.typeMismatch
       ? "Vui lòng nhập địa chỉ email hợp lệ." : "";
     setEmailError(invalidEmail);
-    if (invalidPhone || invalidEmail) return;
+    setNameError(invalidName); setPhoneError(invalidPhone); setAddressError(invalidAddress);
+    setError("");
+    const issues = [invalidName, invalidPhone, invalidEmail, invalidAddress].filter(Boolean);
+    if (issues.length) {
+      setQuote(null);
+      notify(issues.length > 1 ? `Có ${issues.length} mục cần kiểm tra. Vui lòng sửa các ô được đánh dấu bên dưới.` : issues[0], "error", "checkout-validation");
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus());
+      return;
+    }
+    if (direct && !selection) { notify(selectionError || "Đang tải sản phẩm. Vui lòng chờ.", "error"); return; }
+    dismissNoticeByKey("checkout-validation");
     setLoading(true);
     setError("");
     try {
@@ -116,17 +172,18 @@ export default function CheckoutPage() {
         shipping_address: { full_address: address.trim(), ...region.shippingFields },
         payment_method: paymentMethod,
         promo_code: promo.trim() || undefined,
+        items: direct && variantId ? [{variant_id: variantId, qty}] : undefined,
       };
       if (!quote) {
         setQuote(await api.quoteCheckout(body));
         return;
       }
-      sessionStorage.setItem("pethome_pending_checkout", idempotencyKey);
+      sessionStorage.setItem(storageKey, idempotencyKey);
       const out = await api.checkout({...body, quote_id: quote.quote_id});
-      sessionStorage.removeItem("pethome_pending_checkout");
+      sessionStorage.removeItem(storageKey);
       sessionStorage.setItem("pethome_latest_order_id", out.id);
       setResult(out);
-      window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
+      if (!direct) window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không đặt được đơn");
       setQuote(null);
@@ -135,38 +192,48 @@ export default function CheckoutPage() {
     }
   }
 
+  if (resumeId && !result) return <div className="mx-auto max-w-lg"><p role={error ? "alert" : "status"}>{error || "Đang tải thanh toán của đơn hàng…"}</p><Link href="/account/orders" className="mt-4 inline-block text-forest underline">Về đơn hàng của tôi</Link></div>;
+
+  if (result && waitingForPayment) {
+    return <section aria-label="Thanh toán bằng mã QR" className="mx-auto max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-7">
+      <h1 className="font-display text-3xl text-forest">Quét mã để thanh toán</h1>
+      <p className="mt-3 text-sm text-ink-muted">Đơn đang chờ thanh toán. Trang sẽ tự chuyển sang xác nhận thành công sau khi nhận được kết quả từ ngân hàng.</p>
+      <p className="mt-5 text-center text-sm text-ink-muted">Số tiền cần thanh toán</p>
+      <p className="mt-1 text-center text-2xl font-semibold text-forest">{formatVnd(result.total_amount)}</p>
+      {result.qr_code_url ? <div className="mt-4 rounded-xl border border-line bg-white p-4">
+        <img src={result.qr_code_url} alt="Mã QR VietQR" className="mx-auto max-h-72 max-w-full w-auto" />
+        <p className="mt-3 text-center text-sm text-ink-muted">Mở ứng dụng ngân hàng và quét mã để thanh toán đúng số tiền.</p>
+      </div> : <p role="status" className="mt-5 rounded-xl bg-paper p-4 text-center text-sm text-ink-muted">{paymentPrepared ? "Đơn này chưa có mã QR để hiển thị. Vui lòng liên hệ shop để được hỗ trợ thanh toán." : "Đang tạo mã QR thanh toán… Mã sẽ tự hiển thị tại đây."}</p>}
+      <p role="status" aria-live="polite" className="mt-4 text-center text-sm text-forest">{PAYMENT_STATUS_LABEL[result.payment_status] ?? "Chưa thanh toán"} · Đang chờ ngân hàng xác nhận</p>
+      {paymentSyncError && <p role="status" className="mt-3 text-sm text-danger">{paymentSyncError}</p>}
+      <p className="mt-4 text-center text-sm text-ink-muted">Mã đơn: <strong className="font-mono text-ink">{result.order_code}</strong></p>
+      {result.reservation_expires_at && <p className="mt-2 text-center text-xs text-ink-muted">Thanh toán trước {new Date(result.reservation_expires_at).toLocaleString("vi-VN")}</p>}
+      <p className="mt-4 text-center text-xs text-ink-muted">Nếu đã chuyển khoản, vui lòng chờ kết quả cập nhật trước khi thanh toán lại.</p>
+    </section>;
+  }
+
   if (result) {
+    const online = result.payment_method !== "cod";
+    const title = result.status === "cancelled" ? "Đơn hàng đã hủy" : !online ? "Đặt hàng thành công"
+      : result.payment_status === "paid" ? "Thanh toán thành công"
+      : result.payment_status === "overpaid" ? "Đã nhận tiền, cần đối chiếu khoản dư"
+      : result.payment_status === "refunded" ? "Đơn hàng đã hoàn tiền" : "Đơn hàng đang được xử lý";
     return (
       <div className="mx-auto max-w-lg">
-        <h1 className="font-display text-3xl text-forest">Đặt hàng thành công</h1>
+        <h1 className="font-display text-3xl text-forest">{title}</h1>
         <p className="mt-3 text-ink-muted">
           Mã đơn:{" "}
           <strong className="font-mono text-lg text-ink">{result.order_code}</strong>
         </p>
-        <p className="mt-1 text-sm text-ink-muted">
+        <p role="status" aria-live="polite" className="mt-1 text-sm text-ink-muted">
           Thanh toán {result.payment_method === "vietqr" ? "VietQR" : "COD"}:{" "}
-          {result.payment_status === "paid" ? "Đã thanh toán" : "Chờ xác nhận"}
+          {PAYMENT_STATUS_LABEL[result.payment_status] ?? "Đang kiểm tra"}
         </p>
+        <p className="mt-1 text-sm text-ink-muted">Trạng thái đơn: {ORDER_STATUS_LABEL[result.status] ?? result.status}</p>
         <p className="mt-1 text-sm font-medium text-ink">{formatVnd(result.total_amount)}</p>
-        {result.payment_method === "vietqr" && (paymentUrl ? <a href={paymentUrl} className="mt-5 inline-block rounded-full bg-forest px-5 py-3 text-white">Mở trang thanh toán an toàn</a> : <p className="mt-4 text-sm text-ink-muted">Đang chuẩn bị liên kết thanh toán. Bạn có thể xem lại trong phần theo dõi đơn.</p>)}
-        {result.payment_method === "vietqr" && result.qr_code_url && (
-          <div className="mt-6 border border-line bg-surface p-4">
-            <p className="text-sm font-medium text-forest">Quét mã VietQR để thanh toán</p>
-            <img
-              src={result.qr_code_url}
-              alt="Mã QR VietQR"
-              className="mx-auto mt-4 max-h-64 w-auto"
-            />
-            {result.reservation_expires_at && (
-              <p className="mt-3 text-center text-xs text-ink-muted">
-                Giữ chỗ đến {new Date(result.reservation_expires_at).toLocaleString("vi-VN")}
-              </p>
-            )}
-          </div>
-        )}
         <div className="mt-8 flex flex-wrap gap-3 text-sm">
           <Link
-            href={result.tracking_token ? `/track-order#token=${encodeURIComponent(result.tracking_token)}` : `/track-order?order_code=${encodeURIComponent(result.order_code)}&phone=${encodeURIComponent(phone)}`}
+            href={result.tracking_token ? `/track-order#token=${encodeURIComponent(result.tracking_token)}` : `/track-order?order_code=${encodeURIComponent(result.order_code)}&phone=${encodeURIComponent(result.customer_phone ?? phone)}`}
             className="rounded-full bg-forest px-4 py-2 font-medium text-white hover:bg-forest-deep"
           >
             Theo dõi đơn
@@ -183,24 +250,38 @@ export default function CheckoutPage() {
     <div className="mx-auto max-w-lg">
       <h1 className="font-display text-3xl">Thanh toán</h1>
       <p className="mt-2 text-sm text-ink-muted">
-        Kiểm tra thông tin nhận hàng trước khi đặt.{" "}
+        Kiểm tra thông tin nhận hàng trước khi đặt. Bạn có thể sửa thông tin được điền sẵn.{" "}
         <Link href="/cart" className="text-moss hover:underline">
           Quay lại giỏ
         </Link>
       </p>
 
+      {direct && <section className="mt-5 rounded-2xl border border-line bg-surface p-4" aria-live="polite">{selection ? <><p className="font-medium">{selection.name}</p><p className="text-sm text-ink-muted">{selection.title} · Số lượng: {qty} · {formatVnd(selection.price * qty)}</p></> : <p role={selectionError ? "alert" : "status"}>{selectionError || "Đang tải sản phẩm…"}</p>}</section>}
       <form noValidate onSubmit={onSubmit} onChange={() => setQuote(null)} className="mt-8 space-y-4">
         <fieldset disabled={loading} className="space-y-4">
-        <Field label="Họ tên" value={name} onChange={setName} required />
-        <Field label="Số điện thoại" value={phone} onChange={value => { setPhone(value); setPhoneError(""); }} required type="tel" error={phoneError} />
-        <Field label="Email (không bắt buộc)" name="customer_email" value={email} onChange={value => { emailEdited.current = true; setEmail(value); setEmailError(""); }} type="email" error={emailError} maxLength={255} />
-        <p className="text-xs text-ink-muted">Dùng để nhận xác nhận và liên kết theo dõi đơn hàng.</p>
-        <CheckoutRegion region={region} onChange={() => setQuote(null)} />
-        <Field label="Địa chỉ nhận hàng (số nhà, đường, phường/xã, tỉnh/thành phố)" value={address} onChange={setAddress} required />
-        <Field label="Mã giảm giá (nếu có)" value={promo} onChange={setPromo} />
+        <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
+          <h2 className="font-display text-lg text-forest">Thông tin nhận hàng</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <Field label="Họ tên" value={name} onChange={value => { edited.current.name = true; setName(value); if (nameError) setNameError(value.trim() ? "" : "Vui lòng nhập họ tên người nhận."); }} required error={nameError} maxLength={150} />
+            <Field label="Số điện thoại" value={phone} onChange={value => { edited.current.phone = true; setPhone(value); if (phoneError) setPhoneError(contactPhoneError(value)); }} required type="tel" error={phoneError} maxLength={20} />
+          </div>
+          <div className="mt-4">
+            <Field label="Email" name="customer_email" value={email} onChange={value => { edited.current.email = true; setEmail(value); setEmailError(""); }} optional type="email" error={emailError} maxLength={255} />
+            <p className="mt-2 text-xs text-ink-muted">Dùng để nhận xác nhận và liên kết theo dõi đơn hàng.</p>
+          </div>
+          <div className="mt-4">
+            <CheckoutRegion region={region} onChange={() => setQuote(null)} />
+            <Field label="Địa chỉ nhận hàng" value={address} onChange={value => { edited.current.address = true; setAddress(value); if (addressError) setAddressError(deliveryAddressError(value)); }} required error={addressError} maxLength={255} />
+            <p className="mt-2 text-xs leading-relaxed text-ink-muted">Nên ghi số nhà, đường, phường/xã để giao hàng thuận tiện. Nếu đã đăng nhập và chưa có địa chỉ lưu, địa chỉ này sẽ được lưu vào tài khoản.</p>
+          </div>
+          <div className="mt-4 max-w-xs">
+            <Field label="Mã giảm giá" value={promo} onChange={setPromo} optional />
+          </div>
+        </section>
 
+        <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
         <fieldset className="space-y-2 text-sm">
-          <legend className="text-ink-muted">Hình thức thanh toán</legend>
+          <legend className="font-medium text-forest">Hình thức thanh toán</legend>
           <label className="flex cursor-pointer items-center gap-2">
             <input
               type="radio"
@@ -220,8 +301,9 @@ export default function CheckoutPage() {
             Thanh toán online qua payOS
           </label>}
         </fieldset>
+        </section>
 
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         {quote && <section aria-label="Chi tiết thanh toán" className="space-y-2 rounded-2xl border border-line bg-paper p-4 text-sm" aria-live="polite">
           <p className="flex justify-between"><span>Tiền hàng</span><span>{formatVnd(quote.subtotal_amount)}</span></p>
           <p className="flex justify-between"><span>Giảm giá</span><span>−{formatVnd(quote.discount_amount)}</span></p>
@@ -240,10 +322,10 @@ export default function CheckoutPage() {
 
         <button
           type="submit"
-          disabled={loading || !canSubmit}
+          disabled={loading}
           className="w-full rounded-full bg-forest py-2.5 text-sm font-medium text-white hover:bg-forest-deep disabled:opacity-60"
         >
-          {loading ? "Đang xử lý…" : quote ? "Xác nhận đặt hàng" : "Kiểm tra tổng tiền"}
+          {loading ? "Đang xử lý…" : quote ? paymentMethod === "vietqr" ? "Xác nhận và thanh toán" : "Xác nhận đặt hàng" : "Kiểm tra tổng tiền"}
         </button>
         </fieldset>
       </form>
@@ -258,6 +340,7 @@ function Field({
   onChange,
   type = "text",
   required,
+  optional,
   error,
   maxLength,
 }: {
@@ -267,23 +350,28 @@ function Field({
   onChange: (v: string) => void;
   type?: string;
   required?: boolean;
+  optional?: boolean;
   error?: string;
   maxLength?: number;
 }) {
+  const errorId = useId();
+  const labelText = optional ? `${label} (không bắt buộc)` : label;
   return (
     <label className="block text-sm">
-      <span className="text-ink-muted">{label}</span>
+      <span className="font-medium text-ink">{labelText}</span>
       <input
         name={name}
         type={type}
-        maxLength={maxLength}
         value={value}
         required={required}
+        aria-label={labelText}
         aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
+        maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
-        className="mt-1 w-full rounded-sm border border-line bg-surface px-3 py-2 outline-none focus:border-moss"
+        className="mt-1.5 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/15"
       />
-      {error && <span role="alert" className="mt-1 block text-danger">{error}</span>}
+      {error && <span id={errorId} role="alert" className="mt-1 block text-danger">{error}</span>}
     </label>
   );
 }

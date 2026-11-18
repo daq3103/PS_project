@@ -1,17 +1,12 @@
 # Cloudflare Tunnel demo
 
-Public Petshop local ra internet bằng **Cloudflare Tunnel** (`cloudflared`) thay vì ngrok.
-
-## Ưu điểm so với ngrok
-
-- Không cần authtoken cho quick tunnel.
-- Không giới hạn số lượng request/tháng.
-- URL demo dạng `https://<random>.trycloudflare.com`.
+Đưa PetHome lên Internet qua named tunnel `pethome` của Cloudflare.
 
 ## Yêu cầu
 
-- Stack chính đang chạy: `docker compose up -d` từ thư mục gốc repo.
-- Network Docker `ps_project_default` đã tồn tại.
+- Stack chính đã tạo mạng `pethome_tunnel_ingress`. Trên máy shop, giữ nguyên project Compose và các file override đang dùng.
+- Tunnel định tuyến hostname công khai tới `http://nginx:80`. Nginx và cloudflared dùng chung mạng dành riêng cho origin.
+- Đặt `TUNNEL_TOKEN` của named tunnel trong `.env` ở thư mục này.
 
 ## Cách dùng
 
@@ -20,17 +15,13 @@ cd cloudflare-tunnel-demo
 .\run.ps1
 ```
 
-Xem URL công khai:
+Trên Linux của shop, chạy từ thư mục gốc sau khi đã tạo mạng bằng stack chính:
 
-```powershell
-docker compose logs -f
+```bash
+sg docker -c 'docker compose --env-file cloudflare-tunnel-demo/.env -f cloudflare-tunnel-demo/docker-compose.yml up -d --no-deps cloudflared'
 ```
 
-Tìm dòng tương tự:
-
-```text
-https://<random-string>.trycloudflare.com
-```
+Địa chỉ `172.30.250.2` trong Compose của cloudflared phải khớp `set_real_ip_from` trong nginx. Trước khi triển khai, kiểm tra subnet `172.30.250.0/28` chưa được dùng trên host hoặc mạng Docker. Khi đổi subnet, cập nhật ba cấu hình cùng lúc.
 
 ## Dừng / dọn dẹp
 
@@ -39,28 +30,3 @@ https://<random-string>.trycloudflare.com
 ```
 
 Hoặc xóa luôn folder `cloudflare-tunnel-demo/`.
-
-## Muốn domain cố định?
-
-Quick tunnel chỉ cho URL ngẫu nhiên. Nếu muốn domain riêng (ví dụ `demo.yourdomain.com`):
-
-1. Thêm domain vào Cloudflare.
-2. Tạo tunnel trong Cloudflare Zero Trust dashboard → copy **Tunnel token**.
-3. Tạo file `.env` ở đây:
-   ```env
-   TUNNEL_TOKEN=your_tunnel_token
-   TUNNEL_HOSTNAME=demo.yourdomain.com
-   ```
-4. Thay `command` trong `docker-compose.yml` thành:
-   ```yaml
-   command:
-     - "tunnel"
-     - "run"
-     - "--token"
-     - "${TUNNEL_TOKEN}"
-   ```
-
-## Lưu ý
-
-- Tunnel này expose nginx (port 80) nên cả frontend và API đều public.
-- Chỉ dùng cho demo, xóa container khi không cần.

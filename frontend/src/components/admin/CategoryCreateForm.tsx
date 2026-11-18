@@ -31,6 +31,6 @@ export function CategoryCreateForm({ onCreated, sortOrder }: { onCreated: (categ
       <input value={name} onChange={event => setName(event.target.value)} required maxLength={150} placeholder="Ví dụ: Đồ chơi, Thức ăn, Phụ kiện" className="mt-1 block w-full rounded-sm border border-line bg-paper px-3 py-2 outline-none focus:border-moss" />
     </label>
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-    <button type="submit" disabled={saving || !name.trim()} className="rounded-full bg-forest px-5 py-2 text-sm font-medium text-white disabled:opacity-50">{saving ? "Đang tạo…" : "Tạo danh mục"}</button>
+    <button type="submit" disabled={saving} className="rounded-full bg-forest px-5 py-2 text-sm font-medium text-white disabled:opacity-50">{saving ? "Đang tạo…" : "Tạo danh mục"}</button>
   </form>;
 }

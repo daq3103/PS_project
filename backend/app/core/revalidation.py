@@ -24,6 +24,8 @@ def table_tags(table: str) -> set[str]:
         return {"categories", "products"}
     if table in {"products", "product_variants", "product_images", "reviews"}:
         return {"products"}
+    if table == "home_banner_settings":
+        return {"home-banners"}
     if table == "shop_navigation_settings":
         return {"station-config"}
     if table in {"community_posts", "community_post_images"}:

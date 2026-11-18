@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from datetime import UTC, datetime, timedelta
@@ -9,7 +10,7 @@ from uuid import UUID
 
 from arq import cron
 from arq.connections import RedisSettings
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
@@ -79,6 +80,10 @@ async def create_vietqr_payment_job(ctx: dict, order_id: str) -> dict:
             payment = await session.get(Payment, pid)
             payment.external_transaction_id = result["paymentLinkId"]
             payment.raw_response = {"checkout_url": result["checkoutUrl"], "provider_order_code": int(code, 36)}
+            qr_payload = result.get("qrCode")
+            if qr_payload:
+                from app.modules.payment.qr import payment_qr_image
+                payment.qr_code_url = await asyncio.to_thread(payment_qr_image, qr_payload)
             await session.commit()
             return {"status": "created"}
 
@@ -284,6 +289,37 @@ async def reconcile_cached_available_qty(ctx: dict) -> dict:
 
 
 
+async def reconcile_payos_payments(ctx: dict) -> dict:
+    """A bounded background fallback when receipt webhooks were missed."""
+    from app.modules.payment.payos import online_available
+    from app.modules.payment.reconcile import reconcile_payos_order
+
+    if get_settings().payment_provider != "payos" or not online_available():
+        return {"status": "disabled"}
+    async with AsyncSessionLocal() as db:
+        candidates = (await db.execute(select(Payment.id, Payment.order_id).where(
+            Payment.provider == "payos", Payment.transaction_type == "charge",
+            Payment.status.in_(("pending", "underpaid")), Payment.external_transaction_id.is_not(None),
+            Payment.created_at >= datetime.now(UTC) - timedelta(hours=48),
+        ).order_by(func.coalesce(Payment.raw_response["last_reconciled_at"].astext, ""), Payment.created_at).limit(5))).all()
+    completed, failed = 0, 0
+    for payment_id, order_id in candidates:
+        async with AsyncSessionLocal() as db:
+            try:
+                await reconcile_payos_order(db, order_id)
+                completed += 1
+            except Exception as exc:
+                await db.rollback()
+                failed += 1
+                logger.warning("payOS reconciliation failed for payment %s: %s", payment_id, type(exc).__name__)
+            # Persist the check time atomically without overwriting a concurrently created QR/link.
+            await db.execute(update(Payment).where(Payment.id == payment_id).values(
+                raw_response=Payment.raw_response.op("||")({"last_reconciled_at": datetime.now(UTC).isoformat()}),
+            ))
+            await db.commit()
+    return {"checked": completed, "failed": failed}
+
+
 class WorkerSettings:
     max_jobs = max(1, min(10, int(os.environ.get("WORKER_MAX_JOBS", "10"))))
     functions = [
@@ -302,11 +338,14 @@ class WorkerSettings:
         cleanup_guest_carts,
         reenqueue_pending_jobs,
         reconcile_cached_available_qty,
+        reconcile_payos_payments,
     ]
     redis_settings = RedisSettings.from_dsn(get_settings().redis_queue_url_with_auth)
+    health_check_interval = 30
     max_tries = 5
     job_timeout = 120
     cron_jobs = [
+        cron(reconcile_payos_payments, second=30),
         cron(maintain_rescue, minute=set(range(60))),
         cron(cleanup_rescue_files, hour=3, minute=30),
         cron(dispatch_commerce_jobs, second={0, 15, 30, 45}),

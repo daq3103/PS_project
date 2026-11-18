@@ -9,14 +9,13 @@ export const revalidate = 60;
 export function generateMetadata() { return pageMetadata("PetHome — Chăm sóc và kết nối thú cưng", BRAND.description, "/"); }
 
 export default async function HomePage() {
-  let products: ProductDto[] = [];
-  try {
-    products = await api.listProducts("status=active&limit=6&sort=newest");
-  } catch {
-    // The introduction and navigation remain available during an API outage.
-  }
+  const [productResult, bannerResult] = await Promise.allSettled([
+    api.listProducts("status=active&limit=6&sort=newest"), api.homeBanners(),
+  ]);
+  const products: ProductDto[] = productResult.status === "fulfilled" ? productResult.value : [];
+  const banners = bannerResult.status === "fulfilled" ? bannerResult.value : undefined;
   return <>
-    <HomePageContent />
+    <HomePageContent banners={banners} />
     {products.length > 0 && <section className="mt-12" aria-labelledby="home-products">
       <div className="mb-6 flex items-center justify-between gap-4">
         <h2 id="home-products" className="font-display text-3xl text-forest">Mới về tại Shop</h2>

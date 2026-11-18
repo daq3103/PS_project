@@ -2,6 +2,7 @@ import { productImage } from "@/lib/seo";
 import Image from "next/image";
 import Link from "next/link";
 import type { ProductDto } from "@/lib/api-client";
+import { lowestPriceVariant, saleInfo } from "@/lib/product-pricing";
 import { formatVnd } from "@/lib/format";
 
 function petLabel(petType: string): string {
@@ -12,7 +13,9 @@ function petLabel(petType: string): string {
 
 export function ProductCard({ product }: { product: ProductDto }) {
   const active = product.variants.filter((v) => v.is_active);
-  const minPrice = active.length ? Math.min(...active.map((v) => v.price)) : null;
+  const priced = lowestPriceVariant(active);
+  const minPrice = priced?.price ?? null;
+  const sale = priced ? saleInfo(priced.price, priced.compare_at_price) : null;
   const stock = active.reduce((s, v) => s + v.cached_available_qty, 0);
 
   return (
@@ -29,6 +32,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
           className="object-cover transition duration-500 group-hover:scale-105"
           sizes="(max-width: 768px) 100vw, 33vw"
         />
+        {sale && <span className="absolute left-2 top-2 rounded-lg bg-danger px-2.5 py-1 text-xs font-bold text-white shadow-sm">{sale.label}</span>}
       </div>
       <p className="text-sm text-ink-muted transition group-hover:text-ink">
         {petLabel(product.pet_type)}
@@ -42,8 +46,9 @@ export function ProductCard({ product }: { product: ProductDto }) {
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-3">
-        <span className="font-semibold text-ink transition group-hover:text-forest">
-          {minPrice != null ? `từ ${formatVnd(minPrice)}` : "—"}
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          {sale && <del className="text-xs text-ink-muted decoration-1">{formatVnd(sale.original)}</del>}
+          <span className={`font-semibold ${sale ? "text-danger" : "text-ink group-hover:text-forest"}`}>{minPrice != null ? `${active.length > 1 ? "Từ " : ""}${formatVnd(minPrice)}` : "—"}</span>
         </span>
         <span className="text-sm text-ink-muted">
           {stock > 0 ? active.length > 1 ? `Tổng còn ${stock} (${active.length} loại)` : `Còn ${stock}` : "Hết hàng"}

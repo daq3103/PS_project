@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Fraunces } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
+import { NotificationCenter } from "@/components/NotificationCenter";
 
 const outfit = Be_Vietnam_Pro({
   subsets: ["latin", "latin-ext", "vietnamese"],
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="vi" className={`${outfit.variable} ${fraunces.variable}`}>
       <body className="flex min-h-screen flex-col font-sans antialiased">
         {children}
+        <NotificationCenter />
       </body>
     </html>
   );

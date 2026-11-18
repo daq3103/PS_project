@@ -6,12 +6,14 @@ from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.address import delivery_address_error
 from app.core.database import get_db
 from app.core.deps import get_current_user
+from app.core.phone import valid_contact_phone
 from app.models.user import CustomerAddress, User
 
 router = APIRouter(prefix="/api/v1/me/addresses", tags=["addresses"])
@@ -27,8 +29,25 @@ class AddressCreate(BaseModel):
     ward_code: str = Field(default="", max_length=50)
     ward_name: str = Field(default="", max_length=100)
     street_address: str = Field(default="", max_length=255)
-    full_address: str | None = Field(default=None, min_length=10, max_length=255)
+    full_address: str | None = Field(default=None, min_length=1, max_length=255)
     is_default: bool = False
+
+    @field_validator("full_address")
+    @classmethod
+    def check_full_address(cls, value: str | None) -> str | None:
+        if value is not None:
+            error = delivery_address_error(value)
+            if error:
+                raise ValueError(error)
+            return value.strip()
+        return value
+
+    @field_validator("recipient_phone")
+    @classmethod
+    def check_phone(cls, value: str | None) -> str | None:
+        if value is not None and not valid_contact_phone(value):
+            raise ValueError("Số điện thoại người nhận chưa đúng định dạng.")
+        return value
 
 
 class AddressUpdate(BaseModel):
@@ -41,8 +60,25 @@ class AddressUpdate(BaseModel):
     ward_code: str | None = Field(default=None, min_length=1, max_length=50)
     ward_name: str | None = Field(default=None, min_length=1, max_length=100)
     street_address: str | None = Field(default=None, min_length=1, max_length=255)
-    full_address: str | None = Field(default=None, min_length=10, max_length=255)
+    full_address: str | None = Field(default=None, min_length=1, max_length=255)
     is_default: bool | None = None
+
+    @field_validator("full_address")
+    @classmethod
+    def check_full_address(cls, value: str | None) -> str | None:
+        if value is not None:
+            error = delivery_address_error(value)
+            if error:
+                raise ValueError(error)
+            return value.strip()
+        return value
+
+    @field_validator("recipient_phone")
+    @classmethod
+    def check_phone(cls, value: str | None) -> str | None:
+        if value is not None and not valid_contact_phone(value):
+            raise ValueError("Số điện thoại người nhận chưa đúng định dạng.")
+        return value
 
 
 class AddressOut(BaseModel):
@@ -94,6 +130,11 @@ async def create_address(
 ) -> AddressOut:
     if not (body.full_address or "").strip() and not all((body.province_name.strip(), body.district_name.strip(), body.ward_name.strip(), body.street_address.strip())):
         raise HTTPException(422, "Vui lòng nhập địa chỉ nhận hàng đầy đủ.")
+    address_text = body.full_address or ", ".join((body.street_address, body.ward_name, body.district_name, body.province_name))
+    address_error = delivery_address_error(address_text)
+    if address_error:
+        raise HTTPException(422, address_error)
+    await session.execute(select(User.id).where(User.id == user.id).with_for_update())
     count = await session.scalar(
         select(CustomerAddress.id).where(CustomerAddress.user_id == user.id).limit(1)
     )
@@ -123,8 +164,12 @@ async def update_address(
     data = body.model_dump(exclude_unset=True)
     if "full_address" in data and data["full_address"] is not None:
         data["full_address"] = data["full_address"].strip()
-        if len(data["full_address"]) < 10:
-            raise HTTPException(422, "Vui lòng nhập địa chỉ nhận hàng đầy đủ.")
+    if any(key in data for key in ("full_address", "street_address", "ward_name", "district_name", "province_name")):
+        full = data.get("full_address", addr.full_address)
+        address_text = full or ", ".join(str(data.get(key, getattr(addr, key)) or "") for key in ("street_address", "ward_name", "district_name", "province_name"))
+        address_error = delivery_address_error(address_text)
+        if address_error:
+            raise HTTPException(422, address_error)
     if data.get("is_default") is True:
         await _clear_defaults(session, user.id)
     for k, v in data.items():

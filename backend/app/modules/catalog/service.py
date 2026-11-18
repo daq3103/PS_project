@@ -177,6 +177,7 @@ async def product_stock_snapshot(session: AsyncSession, product_id: UUID) -> lis
             if v.nearest_expiry_date
             else None,
             "price": v.price,
+            "compare_at_price": v.compare_at_price,
             "is_active": v.is_active,
         }
         for v in product.variants
@@ -240,9 +241,16 @@ async def update_variant(
     if not product:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy sản phẩm.")
 
-    for k, v in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    if "price" in changes or "compare_at_price" in changes:
+        price = changes.get("price", variant.price)
+        original = changes.get("compare_at_price", variant.compare_at_price)
+        if price is None or (original is not None and original < price):
+            raise HTTPException(422, "Giá gốc phải lớn hơn hoặc bằng giá bán hiện tại. Để trống giá gốc nếu không giảm giá.")
+    for k, v in changes.items():
         setattr(variant, k, v)
     await session.flush()
+    await session.refresh(variant)
     return variant, product.slug
 
 

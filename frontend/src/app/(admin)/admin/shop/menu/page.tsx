@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type ShopNavItem } from "@/lib/api-client";
-import { canManagePlatform } from "@/lib/admin-navigation";
+import { canManageShopCatalog } from "@/lib/admin-navigation";
 
 export default function ShopMenuPage() {
   const [items, setItems] = useState<ShopNavItem[]>([]);
@@ -17,7 +17,7 @@ export default function ShopMenuPage() {
   useEffect(() => {
     let active = true;
     void api.me().then(async ({user}) => {
-      if (!active || !canManagePlatform(user)) return;
+      if (!active || !canManageShopCatalog(user)) return;
       setAllowed(true);
       const rows = await api.adminShopNavigation();
       if (active) setItems(rows);

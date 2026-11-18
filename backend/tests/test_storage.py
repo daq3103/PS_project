@@ -76,7 +76,7 @@ async def test_product_upload_api_local_and_invalid_images(tmp_path, monkeypatch
 
     from app.core import config, rate_limit, storage
     from app.core.database import get_db
-    from app.core.deps import require_platform_manager
+    from app.core.deps import require_warehouse_or_owner
     from app.modules.catalog import router as catalog
 
     settings = SimpleNamespace(storage_backend="local", community_upload_dir=str(tmp_path),
@@ -100,7 +100,7 @@ async def test_product_upload_api_local_and_invalid_images(tmp_path, monkeypatch
     app = FastAPI()
     app.include_router(catalog.router)
     app.dependency_overrides[get_db] = lambda: db
-    app.dependency_overrides[require_platform_manager] = lambda: SimpleNamespace(id=uuid4())
+    app.dependency_overrides[require_warehouse_or_owner] = lambda: SimpleNamespace(id=uuid4())
     raw = io.BytesIO()
     Image.new("RGB", (32, 32), "green").save(raw, "PNG")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:

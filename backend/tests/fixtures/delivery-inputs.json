@@ -1,0 +1,126 @@
+{
+  "addresses": [
+    [
+      "",
+      false
+    ],
+    [
+      "Hà Nội",
+      true
+    ],
+    [
+      "Thành phố Hà Nội",
+      true
+    ],
+    [
+      "Hà Nội, Việt Nam",
+      true
+    ],
+    [
+      "Phường B, Hà Nội",
+      true
+    ],
+    [
+      "12 Nguyễn Trãi, Hà Nội",
+      true
+    ],
+    [
+      "abc, def, ghi",
+      true
+    ],
+    [
+      "Hà Nội, Hà Nội, Hà Nội",
+      true
+    ],
+    [
+      "12 Nguyễn Trãi, phường Thanh Xuân, Hà Nội",
+      true
+    ],
+    [
+      "Thôn Đông, xã An Bình, Bắc Ninh",
+      true
+    ],
+    [
+      "Hà Nội, phường Trung Hòa, số 12 Nguyễn Chánh",
+      true
+    ],
+    [
+      "Số 12 phố Nguyễn Trãi phường Thanh Xuân Hà Nội",
+      true
+    ],
+    [
+      "Số 12, phường A, Hà Nội",
+      true
+    ],
+    [
+      "123 Main Street, Downtown, London",
+      true
+    ],
+    [
+      " 228 Xuân Đông Phúc Lộc Hà Nội",
+      true
+    ],
+    [
+      "   ",
+      false
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      false
+    ]
+  ],
+  "phones": [
+    [
+      "0901234567",
+      true
+    ],
+    [
+      "0351234567",
+      true
+    ],
+    [
+      "02812345678",
+      true
+    ],
+    [
+      "+84901234567",
+      true
+    ],
+    [
+      "+14155552671",
+      true
+    ],
+    [
+      "123",
+      false
+    ],
+    [
+      "0123456789",
+      false
+    ],
+    [
+      "09012345678",
+      false
+    ],
+    [
+      "0000000000",
+      false
+    ],
+    [
+      "1234567890",
+      false
+    ],
+    [
+      "09123abc456",
+      false
+    ],
+    [
+      "090 123 4567",
+      false
+    ],
+    [
+      "+840901234567",
+      false
+    ]
+  ]
+}

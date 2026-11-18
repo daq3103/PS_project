@@ -39,7 +39,7 @@ class LocalStorage:
 
 
 class S3Storage:
-    def __init__(self, settings=None):
+    def __init__(self, settings=None, *, public_only: bool = False):
         import boto3
         from botocore.config import Config
 
@@ -49,11 +49,13 @@ class S3Storage:
             if settings.r2_account_id else None
         )
         if not all((settings.s3_access_key_id, settings.s3_secret_access_key.get_secret_value(),
-                    settings.s3_bucket_public, settings.s3_bucket_private)):
+                    settings.s3_bucket_public)) or (not public_only and not settings.s3_bucket_private):
             raise ValueError("Thiếu cấu hình S3")
         if settings.s3_bucket_public == settings.s3_bucket_private:
             raise ValueError("Bucket riêng tư phải khác bucket công khai")
         self.buckets = {True: settings.s3_bucket_public, False: settings.s3_bucket_private}
+        if public_only:
+            self.buckets.pop(False)
         self.client = boto3.client(
             "s3", endpoint_url=endpoint, region_name=getattr(settings, "s3_region_name", "") or ("auto" if settings.r2_account_id else "us-east-1"),
             aws_access_key_id=settings.s3_access_key_id,

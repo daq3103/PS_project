@@ -35,6 +35,7 @@ class Category(Base):
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     show_in_nav: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    background_image_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -57,6 +58,15 @@ class Product(Base):
     has_expiry: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     short_description: Mapped[str | None] = mapped_column(String(500))
     description: Mapped[str | None] = mapped_column(Text)
+    video_storage_key: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def video_url(self) -> str | None:
+        if not self.video_storage_key:
+            return None
+        from app.modules.catalog.video import video_url
+        return video_url(self.video_storage_key)
+
     attributes: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
     seo_title: Mapped[str | None] = mapped_column(String(255))
     seo_description: Mapped[str | None] = mapped_column(String(500))
@@ -157,3 +167,14 @@ class Review(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class ProductVideoUpload(Base):
+    __tablename__ = "product_video_uploads"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    product_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    storage_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

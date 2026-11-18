@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import require_platform_manager, require_shop_staff
+from app.core.deps import require_shop_staff, require_warehouse_or_owner
 from app.models.catalog import Category
 from app.models.navigation import ShopNavigationSettings
 from app.models.user import User
@@ -80,7 +80,7 @@ async def admin_navigation(
 @router.put("/admin/shop/navigation", response_model=list[NavigationItem])
 async def save_navigation(
     body: NavigationUpdate,
-    _staff: User = Depends(require_platform_manager),
+    _staff: User = Depends(require_warehouse_or_owner),
     db: AsyncSession = Depends(get_db),
 ):
     categories = (await db.scalars(select(Category).where(Category.is_active.is_(True)))).all()

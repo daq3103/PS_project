@@ -6,7 +6,9 @@ RUN npm install
 FROM node:22-alpine AS builder
 WORKDIR /app
 ARG PUBLIC_MEDIA_BASE_URL
-ENV PUBLIC_MEDIA_BASE_URL=$PUBLIC_MEDIA_BASE_URL
+ARG R2_ACCOUNT_ID
+ARG S3_ENDPOINT_URL
+ENV PUBLIC_MEDIA_BASE_URL=$PUBLIC_MEDIA_BASE_URL R2_ACCOUNT_ID=$R2_ACCOUNT_ID S3_ENDPOINT_URL=$S3_ENDPOINT_URL
 ARG SITE_URL
 ARG SEO_ALLOW_INDEXING=false
 ARG INTERNAL_API_URL=http://localhost:8000
@@ -31,6 +33,9 @@ RUN apk add --no-cache tzdata \
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+
+RUN chown -R node:node /app/.next
+USER node
 
 EXPOSE 3000
 CMD ["node", "server.js"]

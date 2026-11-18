@@ -27,7 +27,7 @@ from app.models.community import (
 from app.models.free_shipping import FreeShippingRule as FreeShippingRule
 from app.models.fulfillment import CarrierAccount, Fulfillment, Payment, WebhookEvent
 from app.models.inventory import InventoryLot, LotAllocation, ReturnedStock, StockMovement
-from app.models.navigation import ShopNavigationSettings
+from app.models.navigation import HomeBannerSettings, ShopNavigationSettings, ShopShippingSettings
 from app.models.operations import (
     CheckoutQuote,
     CommerceJob,
@@ -58,6 +58,8 @@ __all__ = [
     "ShopExpense",
     "ShopExpenseReceipt",
     "ShopNavigationSettings",
+    "HomeBannerSettings",
+    "ShopShippingSettings",
     "RescuePublication",
     "RescueAnimal", "RescueLocation", "RescueCase", "RescueEpisode", "RescueEvent", "RescueTask", "RescueReport", "RescueReceipt", "RescueAudit", "RescueFund", "RescueLedger", "RescueExpense", "RescueSupply",
     "CommerceJob", "OperationCase", "CheckoutQuote", "SupportTicket", "SupportMessage",

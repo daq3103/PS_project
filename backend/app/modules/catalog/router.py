@@ -16,8 +16,8 @@ from fastapi import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import require_platform_manager
 from app.core.deps import require_shop_staff as require_staff_user
+from app.core.deps import require_warehouse_or_owner
 from app.models.catalog import Category
 from app.models.user import User
 from app.modules.catalog import service
@@ -38,6 +38,14 @@ from app.modules.catalog.schemas import (
 router = APIRouter(prefix="/api/v1", tags=["catalog"])
 
 
+def _category_out(cat: Category) -> CategoryOut:
+    from app.modules.catalog.video import video_url as public_url
+
+    out = CategoryOut.model_validate(cat)
+    key = cat.background_image_key
+    return out.model_copy(update={"background_image_url": public_url(key) if key else None})
+
+
 @router.get("/admin/catalog/categories", dependencies=[Depends(require_staff_user)], response_model=list[CategoryOut])
 @router.get("/categories", response_model=list[CategoryOut])
 async def list_categories(
@@ -46,7 +54,7 @@ async def list_categories(
     session: AsyncSession = Depends(get_db),
 ) -> list[CategoryOut]:
     cats = await service.list_categories(session, active_only=active_only if request.url.path.startswith("/api/v1/admin/") else True)
-    return [CategoryOut.model_validate(c) for c in cats]
+    return [_category_out(c) for c in cats]
 
 
 @router.get("/categories/by-slug/{slug}", response_model=CategoryOut)
@@ -58,30 +66,71 @@ async def get_category_by_slug(
     if not cat.is_active:
         raise HTTPException(404, "Không tìm thấy danh mục.")
     await session.commit()
-    return CategoryOut.model_validate(cat)
+    return _category_out(cat)
 
 
 @router.post("/categories", response_model=CategoryOut, status_code=status.HTTP_201_CREATED)
 async def create_category(
     body: CategoryCreate,
-    _staff: User = Depends(require_platform_manager),
+    _staff: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
 ) -> CategoryOut:
     cat = await service.create_category(session, body)
     await session.commit()
-    return CategoryOut.model_validate(cat)
+    return _category_out(cat)
 
 
 @router.patch("/categories/{category_id}", response_model=CategoryOut)
 async def update_category(
     category_id: UUID,
     body: CategoryUpdate,
-    _staff: User = Depends(require_platform_manager),
+    _staff: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
 ) -> CategoryOut:
     cat = await service.update_category(session, category_id, body)
     await session.commit()
-    return CategoryOut.model_validate(cat)
+    return _category_out(cat)
+
+
+@router.post(
+    "/admin/catalog/categories/{category_id}/background-image",
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_category_background(
+    category_id: UUID,
+    file: UploadFile = File(...),
+    user: User = Depends(require_warehouse_or_owner),
+    session: AsyncSession = Depends(get_db),
+):
+    from uuid import uuid4
+
+    from starlette.concurrency import run_in_threadpool
+
+    from app.core.rate_limit import enforce_rate_limit
+    from app.modules.catalog.video import video_storage
+    from app.modules.catalog.video import video_url as public_url
+    from app.modules.community.upload_service import FORMATS, transform_image
+
+    cat = await session.get(Category, category_id)
+    if not cat:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy danh mục.")
+    await enforce_rate_limit(key=f"category-bg:upload:{user.id}", limit=40, window_seconds=3600)
+    if file.content_type not in FORMATS:
+        raise HTTPException(422, "Chỉ nhận ảnh JPG, PNG hoặc WebP.")
+    raw = await file.read(5_000_001)
+    if not raw or len(raw) > 5_000_000:
+        raise HTTPException(413, "Ảnh cần có dung lượng từ 1 byte đến 5 MB.")
+    data, width, height = await run_in_threadpool(transform_image, raw, file.content_type)
+    key = f"category-backgrounds/{uuid4().hex}.jpg"
+    try:
+        storage = video_storage()
+        await run_in_threadpool(storage.put, key, data, public=True)
+        url = public_url(key)
+    except Exception as exc:
+        raise HTTPException(503, "Chưa tải được ảnh lên kho lưu trữ. Vui lòng thử lại.") from exc
+    cat.background_image_key = key
+    await session.commit()
+    return {"image_key": key, "image_url": url, "width": width, "height": height}
 
 
 @router.get("/admin/catalog/products", dependencies=[Depends(require_staff_user)], response_model=list[ProductOut])
@@ -161,7 +210,7 @@ async def get_product_stock(
 @router.post("/products", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
 async def create_product(
     body: ProductCreate,
-    _staff: User = Depends(require_platform_manager),
+    _staff: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
 ) -> ProductOut:
     product = await service.create_product(session, body)
@@ -174,7 +223,7 @@ async def create_product(
 async def update_product(
     product_id: UUID,
     body: ProductUpdate,
-    _staff: User = Depends(require_platform_manager),
+    _staff: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
 ) -> ProductOut:
     product = await service.update_product(session, product_id, body)
@@ -196,7 +245,7 @@ async def list_product_images(
 async def update_product_images(
     product_id: UUID,
     body: list[ProductImageUpdateIn],
-    _staff: User = Depends(require_platform_manager),
+    _staff: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
 ) -> list[ProductImageOut]:
     images = await service.replace_product_images(session, product_id, body)
@@ -218,7 +267,7 @@ async def update_product_images(
 async def create_variant(
     product_id: UUID,
     body: VariantCreate,
-    _staff: User = Depends(require_platform_manager),
+    _staff: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
 ) -> VariantOut:
     variant = await service.create_variant(session, product_id, body)
@@ -230,7 +279,7 @@ async def create_variant(
 async def update_variant(
     variant_id: UUID,
     body: VariantUpdate,
-    _staff: User = Depends(require_platform_manager),
+    _staff: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
 ) -> VariantOut:
     variant, _product_slug = await service.update_variant(session, variant_id, body)
@@ -248,7 +297,7 @@ async def require_public_product(session, product):
 async def upload_product_image(
     product_id: UUID,
     file: UploadFile = File(...),
-    user: User = Depends(require_platform_manager),
+    user: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
 ):
     import secrets
@@ -303,3 +352,9 @@ async def local_product_image(filename: str, session: AsyncSession = Depends(get
     if not await session.scalar(select(ProductImage.id).where(ProductImage.storage_key == key).limit(1)):
         raise HTTPException(404, "Không tìm thấy ảnh")
     return await media_response(key, public=True)
+
+
+# Dedicated R2 video endpoints; images keep their existing storage backend.
+from app.modules.catalog.video import router as video_router  # noqa: E402
+
+router.include_router(video_router)

@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from app.core.address import delivery_address_error
 from app.core.phone import valid_contact_phone
 from app.models.commerce import Order, OrderItem
 
@@ -27,7 +28,28 @@ class CheckoutRequest(BaseModel):
     payment_method: Literal["cod", "vietqr"]
     customer_note: str | None = Field(default=None, max_length=2000)
     promo_code: str | None = Field(default=None, max_length=50)
-    items: list[CheckoutItemIn] | None = Field(default=None, max_length=100)
+    items: list[CheckoutItemIn] | None = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("customer_name")
+    @classmethod
+    def check_customer_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Vui lòng nhập họ tên người nhận.")
+        return value
+
+    @field_validator("shipping_address")
+    @classmethod
+    def check_shipping_address(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if "full_address" in value and value["full_address"] is not None:
+            address = value["full_address"]
+            if not isinstance(address, str):
+                raise ValueError("Vui lòng nhập địa chỉ nhận hàng bằng văn bản.")
+            error = delivery_address_error(address)
+            if error:
+                raise ValueError(error)
+            return {**value, "full_address": address.strip()}
+        return value
 
     @field_validator("customer_phone")
     @classmethod
@@ -50,6 +72,15 @@ class OrderItemOut(BaseModel):
     discount_amount: int = 0
 
     model_config = {"from_attributes": True}
+
+
+class OrderPaymentOut(BaseModel):
+    status: str
+    order_status: str
+    payment_status: str
+    checkout_url: str | None = None
+    qr_code_url: str | None = None
+    reservation_expires_at: datetime | None = None
 
 
 class OrderOut(BaseModel):
@@ -110,6 +141,7 @@ class OrderTrackOut(BaseModel):
     payment_status: str
     total_amount: int
     customer_name: str
+    customer_phone: str | None = None
     customer_phone_masked: str
     cancel_reason: str | None = None
     shipping_address: dict[str, Any]

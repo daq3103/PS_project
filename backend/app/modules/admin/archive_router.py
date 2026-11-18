@@ -6,7 +6,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import require_platform_manager
+from app.core.deps import has_staff_permission, require_staff_user
 from app.models.admin_archive import AdminArchive
 from app.models.catalog import Category, Product, ProductVariant
 from app.models.commerce import Order, Promotion
@@ -20,7 +20,12 @@ router = APIRouter(prefix="/api/v1/admin/records", tags=["admin-archive"])
 
 @router.delete("/{kind}/{record_id}", status_code=204)
 async def remove_record(kind: Literal["categories", "products", "lots", "promotions", "orders"], record_id: UUID,
-                        user: User = Depends(require_platform_manager), db: AsyncSession = Depends(get_db)):
+                        user: User = Depends(require_staff_user), db: AsyncSession = Depends(get_db)):
+    if kind == "orders":
+        if user.role != "owner" and not has_staff_permission(user, "platform_manage"):
+            raise HTTPException(403, "Chỉ quản lý nền tảng mới xóa đơn khỏi danh sách.")
+    elif not has_staff_permission(user, "warehouse"):
+        raise HTTPException(403, "Bạn cần quyền quản lý kho để thực hiện thao tác này.")
     if await db.get(AdminArchive, (kind, record_id)):
         return Response(status_code=204)
     model = {"categories": Category, "products": Product, "lots": InventoryLot, "promotions": Promotion, "orders": Order}[kind]

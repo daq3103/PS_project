@@ -12,12 +12,13 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
+from app.core.address import delivery_address_error
 from app.core.security import hash_token
 from app.models.catalog import Product, ProductVariant
 from app.models.commerce import CartItem, Order, OrderItem
 from app.models.fulfillment import Payment
 from app.models.operations import CheckoutQuote
+from app.models.user import CustomerAddress, User
 from app.modules.cart import service as cart_service
 from app.modules.catalog.free_shipping import regional_minimum
 from app.modules.inventory.fefo_service import allocate_inventory_fefo
@@ -191,8 +192,7 @@ async def checkout(
             idempotency_key=f"pay-{body.idempotency_key}", expected_amount=total, actual_amount=0, status="pending")
         session.add(payment)
         jobs.append(f"create_vietqr_payment:{order.id}")
-    cart, _ = await cart_service._get_or_create_cart(session, user_id=user_id, guest_token=guest_token)
-    await session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
+    await clear_checkout_cart(session, user_id=user_id, guest_token=guest_token, direct_items=body.items)
     if order.customer_email:
         jobs.append(f"send_order_confirmation_email:{order.id}")
     from app.worker.commerce_outbox import record_job
@@ -206,10 +206,41 @@ async def checkout(
             {"order_id": str(order.id), "event": "new", "channel": channel},
         )
     jobs.append(f"notify_shop_order:{order.id}")
+    await save_first_checkout_address(session, user_id=user_id, body=body)
     await session.flush()
     await session.refresh(order)
     items = (await session.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all()
+    # Returned names are enqueued on Redis right after commit. The DB rows above remain the fallback if that enqueue fails.
     return OrderOut.from_order(order, list(items)), jobs
+
+
+async def save_first_checkout_address(session: AsyncSession, *, user_id: UUID | None, body: CheckoutRequest) -> None:
+    """Save a first shipping contact with the order, without changing login identity."""
+    if user_id is None:
+        return
+    # Serialize first-address creation for this account, including address-book creation.
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+    existing = await session.scalar(select(CustomerAddress.id).where(CustomerAddress.user_id == user_id).limit(1))
+    if existing is not None:
+        return
+    shipping = body.shipping_address
+    full_address = str(shipping.get("full_address") or "").strip() or ", ".join(
+        str(shipping.get(key) or "").strip() for key in ("street", "ward", "district", "province") if shipping.get(key)
+    )
+    session.add(CustomerAddress(
+        user_id=user_id, recipient_name=body.customer_name.strip(), recipient_phone=body.customer_phone.strip(),
+        full_address=full_address, is_default=True,
+        street_address="", province_name="", district_name="", ward_name="",
+        province_id=0, district_id=0, ward_code="",
+    ))
+
+
+async def clear_checkout_cart(session, *, user_id, guest_token, direct_items):
+    # Buy now is a separate selection; it must not remove unrelated cart contents.
+    if direct_items is not None:
+        return
+    cart, _ = await cart_service._get_or_create_cart(session, user_id=user_id, guest_token=guest_token)
+    await session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
 
 
 def line_snapshot(lines):
@@ -218,10 +249,12 @@ def line_snapshot(lines):
 
 async def price_lines(session, lines, body, user_id):
     subtotal = sum(v.price * qty for v, _p, qty in lines)
-    settings = get_settings()
     weight = sum(v.weight_grams * qty for v, _p, qty in lines)
+    from app.modules.catalog.shipping_settings import shop_shipping_fees
+
+    base_fee, per_kg_fee = await shop_shipping_fees(session)
     # Shop-configured customer fee, not a fabricated quote from a real carrier.
-    shipping_fee = settings.shipping_base_fee + max(1, (weight + 999) // 1000) * settings.shipping_per_kg_fee
+    shipping_fee = base_fee + max(1, (weight + 999) // 1000) * per_kg_fee
 
     discount_amount = 0
     shipping_discount = 0
@@ -266,8 +299,12 @@ async def create_quote(session, *, user_id, guest_token, body):
         raise HTTPException(422, "Vui lòng nhập tên và số điện thoại nhận hàng.")
     full_address = str(body.shipping_address.get("full_address", "")).strip()
     parts_complete = all(str(body.shipping_address.get(k, "")).strip() for k in ("province", "district", "ward", "street"))
-    if (not full_address or len(full_address) < 10) and not parts_complete:
+    if not full_address and not parts_complete:
         raise HTTPException(422, "Vui lòng nhập đầy đủ địa chỉ nhận hàng.")
+    address_text = full_address or ", ".join(str(body.shipping_address[k]) for k in ("street", "ward", "district", "province"))
+    address_error = delivery_address_error(address_text)
+    if address_error:
+        raise HTTPException(422, address_error)
     lines = await _resolve_line_items(session, user_id=user_id, guest_token=guest_token, body_items=body.items)
     totals, _, _ = await price_lines(session, lines, body, user_id)
     quote = CheckoutQuote(owner_key=str(user_id) if user_id else hash_token(guest_token),

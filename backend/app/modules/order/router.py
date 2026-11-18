@@ -5,7 +5,16 @@ from __future__ import annotations
 import secrets
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +40,7 @@ from app.modules.order.schemas import (
     CheckoutRequest,
     OrderItemOut,
     OrderOut,
+    OrderPaymentOut,
     OrderTrackOut,
     mask_address,
     mask_phone,
@@ -167,9 +177,10 @@ async def track_order(
         payment_status=order.payment_status,
         total_amount=order.total_amount,
         customer_name=order.customer_name,
+        customer_phone=order.customer_phone if auth.user and order.user_id == auth.user.id else None,
         customer_phone_masked=mask_phone(order.customer_phone),
         cancel_reason=order.cancel_reason if order.status == "cancelled" else None,
-        shipping_address=mask_address(order.shipping_address),
+        shipping_address=order.shipping_address if auth.user and order.user_id == auth.user.id else mask_address(order.shipping_address),
         created_at=order.created_at,
         items=[OrderItemOut.model_validate(i) for i in items],
     )
@@ -201,7 +212,7 @@ async def request_tracking_link(body: TrackingLinkIn, request: Request, session:
 
 
 @router.post("/orders/lookup", response_model=OrderTrackOut)
-async def lookup_order(body: LookupIn, request: Request, session: AsyncSession = Depends(get_db)):
+async def lookup_order(body: LookupIn, request: Request, session: AsyncSession = Depends(get_db), auth: AuthContext = Depends(get_auth_context)):
     from app.modules.order.tracking import read_tracking_token
     await enforce_rate_limit(key=f"rl:lookup:{client_ip(request)}", limit=15, window_seconds=60)
     order = await session.get(Order, read_tracking_token(body.token))
@@ -210,8 +221,10 @@ async def lookup_order(body: LookupIn, request: Request, session: AsyncSession =
     items = (await session.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all()
     return OrderTrackOut(order_code=order.order_code, status=order.status, payment_status=order.payment_status,
         total_amount=order.total_amount, customer_name=order.customer_name,
+        customer_phone=order.customer_phone if auth.user and order.user_id == auth.user.id else None,
+        customer_phone_masked=mask_phone(order.customer_phone),
         cancel_reason=order.cancel_reason if order.status == "cancelled" else None,
-        customer_phone_masked=mask_phone(order.customer_phone), shipping_address=mask_address(order.shipping_address),
+        shipping_address=order.shipping_address if auth.user and order.user_id == auth.user.id else mask_address(order.shipping_address),
         created_at=order.created_at, items=[OrderItemOut.model_validate(i) for i in items])
 
 
@@ -233,16 +246,21 @@ async def get_order(
     raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Không có quyền xem đơn")
 
 
-@router.get("/orders/{order_id}/payment")
-async def order_payment(order_id: UUID, auth: AuthContext = Depends(get_auth_context), session: AsyncSession = Depends(get_db)):
+@router.get("/orders/{order_id}/payment", response_model=OrderPaymentOut)
+async def order_payment(order_id: UUID, response: Response, auth: AuthContext = Depends(get_auth_context), session: AsyncSession = Depends(get_db)):
     from app.models.fulfillment import Payment
-    await get_order(order_id, auth, session)
+    # Reuse the existing ownership/staff check; never trust the payOS return URL.
+    order = await get_order(order_id, auth, session)
+    response.headers["Cache-Control"] = "private, no-store"
     payment = await session.scalar(select(Payment).where(Payment.order_id == order_id, Payment.transaction_type == "charge").order_by(Payment.created_at.desc()).limit(1))
-    if not payment:
-        return {"status": "not_required", "checkout_url": None}
-    order = await session.get(Order, order_id)
-    url = (payment.raw_response or {}).get("checkout_url") if order.status == "pending" else None
-    return {"status": payment.status, "checkout_url": url}
+    can_pay = order.status == "pending" and order.payment_status not in ("paid", "overpaid", "refunded")
+    url = (payment.raw_response or {}).get("checkout_url") if payment and can_pay else None
+    return OrderPaymentOut(
+        status=payment.status if payment else ("not_required" if order.payment_method == "cod" else "preparing"),
+        order_status=order.status, payment_status=order.payment_status, checkout_url=url,
+        qr_code_url=payment.qr_code_url if payment and can_pay else None,
+        reservation_expires_at=order.reservation_expires_at,
+    )
 
 
 @router.post("/orders/{order_id}/confirm", response_model=OrderOut)

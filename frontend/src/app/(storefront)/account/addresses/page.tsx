@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useId, useState } from "react";
+import { deliveryAddressError } from "@/lib/address";
+import { contactPhoneError } from "@/lib/phone";
+import { notify, dismissNoticeByKey } from "@/lib/notifications";
 import { api, type AddressOut } from "@/lib/api-client";
 
 export default function AccountAddressesPage() {
@@ -17,6 +20,7 @@ export default function AccountAddressesPage() {
   const [recipientPhone, setRecipientPhone] = useState("");
   const [addressText, setAddressText] = useState("");
   const [isDefault, setIsDefault] = useState(true);
+  const [fieldErrors, setFieldErrors] = useState({name: "", phone: "", address: ""});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -41,14 +45,19 @@ export default function AccountAddressesPage() {
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
-    if (addressText.trim().length < 10) {
-      setError("Vui lòng nhập địa chỉ đầy đủ, gồm số nhà/đường và khu vực nhận hàng.");
+    const issues = {
+      name: recipientName.trim() ? "" : "Vui lòng nhập tên người nhận.",
+      phone: contactPhoneError(recipientPhone) || (!recipientPhone.trim().startsWith("0") ? "SĐT người nhận tại Việt Nam cần bắt đầu bằng 0." : ""),
+      address: deliveryAddressError(addressText),
+    };
+    setFieldErrors(issues);
+    const messages = Object.values(issues).filter(Boolean);
+    if (messages.length) {
+      notify(messages.length > 1 ? `Có ${messages.length} mục cần kiểm tra. Vui lòng sửa các ô được đánh dấu bên dưới.` : messages[0], "error", "address-validation");
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('#address-form [aria-invalid="true"]')?.focus());
       return;
     }
-    if (!/^0[0-9]{9,10}$/.test(recipientPhone.trim())) {
-      setError("SĐT người nhận không hợp lệ. Vui lòng nhập 10–11 chữ số, bắt đầu bằng 0.");
-      return;
-    }
+    dismissNoticeByKey("address-validation");
     setSaving(true);
     setError("");
     try {
@@ -73,6 +82,7 @@ export default function AccountAddressesPage() {
   }
 
   function edit(address: AddressOut | null) {
+    setFieldErrors({name: "", phone: "", address: ""});
     setEditing(address);
     setRecipientName(address?.recipient_name ?? "");
     setRecipientPhone(address?.recipient_phone ?? "");
@@ -109,11 +119,12 @@ export default function AccountAddressesPage() {
         </Link>
       </div>
 
-      <form id="address-form" onSubmit={onCreate} className="mt-8 grid max-w-xl gap-3 sm:grid-cols-2">
+      <form id="address-form" noValidate onSubmit={onCreate} className="mt-8 grid max-w-xl gap-3 sm:grid-cols-2">
         {editing && <p className="font-semibold sm:col-span-2">Sửa địa chỉ của {editing.recipient_name}</p>}
-        <Field label="Người nhận" value={recipientName} onChange={setRecipientName} required />
-        <Field label="SĐT" value={recipientPhone} onChange={setRecipientPhone} required />
-        <div className="sm:col-span-2"><Field label="Địa chỉ đầy đủ (số nhà, đường, phường/xã, tỉnh/thành phố)" value={addressText} onChange={setAddressText} required /></div>
+        <Field label="Người nhận" value={recipientName} onChange={value => { setRecipientName(value); setFieldErrors(old => ({...old, name: ""})); }} required error={fieldErrors.name} />
+        <Field label="SĐT" value={recipientPhone} onChange={value => { setRecipientPhone(value); setFieldErrors(old => ({...old, phone: ""})); }} required error={fieldErrors.phone} />
+        <div className="sm:col-span-2"><Field label="Địa chỉ nhận hàng" value={addressText} onChange={value => { setAddressText(value); setFieldErrors(old => ({...old, address: ""})); }} required error={fieldErrors.address} /></div>
+        <p className="text-xs text-ink-muted sm:col-span-2">Nên ghi thêm số nhà, đường, phường/xã để giao hàng thuận tiện.</p>
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input
             type="checkbox"
@@ -183,21 +194,28 @@ function Field({
   value,
   onChange,
   required,
+  error,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   required?: boolean;
+  error?: string;
 }) {
+  const errorId = useId();
   return (
     <label className="block text-sm">
       <span className="text-ink-muted">{label}</span>
       <input
         value={value}
         required={required}
+        aria-label={label}
+        aria-invalid={!!error}
+        aria-describedby={error ? errorId : undefined}
         onChange={(e) => onChange(e.target.value)}
         className="mt-1 w-full rounded-sm border border-line bg-surface px-3 py-2 outline-none focus:border-forest"
       />
+      {error && <span id={errorId} role="alert" className="mt-1 block text-danger">{error}</span>}
     </label>
   );
 }

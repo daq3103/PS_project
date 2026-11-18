@@ -9,6 +9,7 @@ import { KpiCard } from "@/components/admin/KpiCard";
 import { DataTable } from "@/components/admin/DataTable";
 import type { Column } from "@/components/admin/DataTable";
 import { StatusBadge } from "@/components/admin/StatusBadge";
+import { ShopShippingSettings } from "@/components/admin/ShopShippingSettings";
 
 const recentColumns: Column<OrderOut>[] = [
   { key: "code", header: "Mã đơn", cell: (o) => <span className="font-mono">{o.order_code}</span> },
@@ -154,7 +155,17 @@ export default function AdminDashboardPage() {
               />
             </div>
           </div>
-          <FreeShippingRules />
+
+          <details className="mt-10 rounded-xl border border-line bg-surface open:shadow-sm">
+            <summary className="cursor-pointer list-none px-5 py-4 font-medium text-forest marker:content-none [&::-webkit-details-marker]:hidden">
+              Phí giao hàng khách trả
+              <span className="ml-2 text-sm font-normal text-ink-muted">— bấm để chỉnh (ví dụ 30.000đ đồng giá)</span>
+            </summary>
+            <div className="border-t border-line px-5 py-4">
+              <ShopShippingSettings />
+              <FreeShippingRules />
+            </div>
+          </details>
         </>
       )}
     </div>

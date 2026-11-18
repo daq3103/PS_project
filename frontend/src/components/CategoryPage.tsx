@@ -1,4 +1,6 @@
 import { pageMetadata } from "@/lib/seo";
+import { categoryBackgroundIsRemote, categoryBackgroundSrc } from "@/lib/category-background";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
@@ -78,9 +80,27 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     return s ? `/c/${category_slug}?${s}` : `/c/${category_slug}`;
   };
 
+  const heroSrc =
+    "placeholder" in category ? categoryBackgroundSrc({ slug: category.slug }) : categoryBackgroundSrc(category);
+  const heroRemote = categoryBackgroundIsRemote(heroSrc);
+
   return (
     <div>
-      <h1 className="font-display text-4xl text-ink">{category.name}</h1>
+      <section className="relative -mx-4 mb-8 overflow-hidden rounded-sm md:-mx-6">
+        <div className="relative aspect-[21/9] min-h-[12rem] w-full sm:aspect-[3/1]">
+          <Image
+            src={heroSrc}
+            alt=""
+            fill
+            priority
+            unoptimized={heroRemote}
+            className="object-cover object-center"
+            sizes="100vw"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-forest-deep/80 via-forest/50 to-transparent" />
+          <h1 className="absolute bottom-0 left-0 p-5 font-display text-3xl text-white md:p-8 md:text-4xl">{category.name}</h1>
+        </div>
+      </section>
 
       <form
         action={`/c/${category_slug}`}

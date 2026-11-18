@@ -12,7 +12,11 @@ services:
     image: nginx:1.27-alpine
     restart: always
     ports:
-      - "80:80"
+      - "127.0.0.1:80:80"
+    networks:
+      default: {}
+      tunnel_ingress:
+        ipv4_address: 172.30.250.3
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/public-frontend.conf:/etc/nginx/public-frontend.conf:ro
@@ -31,6 +35,8 @@ services:
       network: host
       args:
         PUBLIC_MEDIA_BASE_URL: ${PUBLIC_MEDIA_BASE_URL:-}
+        R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+        S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
         SITE_URL: ${SITE_URL:-}
         SEO_ALLOW_INDEXING: ${SEO_ALLOW_INDEXING:-false}
         INTERNAL_API_URL: http://127.0.0.1:8000
@@ -46,6 +52,12 @@ services:
       SEO_ALLOW_INDEXING: ${SEO_ALLOW_INDEXING:-false}
     expose:
       - "3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
     depends_on:
       - fastapi-api
     mem_limit: 1280m
@@ -63,6 +75,12 @@ services:
       TRUSTED_PROXY_CIDRS: ${TRUSTED_PROXY_CIDRS:-172.16.0.0/12}
     ports:
       - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://127.0.0.1:8000/readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
     volumes:
       - community_uploads:/app/data/community-uploads
     depends_on:
@@ -84,6 +102,12 @@ services:
     env_file: .env
     environment:
       <<: *tz
+    healthcheck:
+      test: ["CMD", "arq", "--check", "app.worker.tasks.WorkerSettings"]
+      interval: 10s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
     volumes:
       - community_uploads:/app/data/community-uploads
     depends_on:
@@ -142,6 +166,13 @@ services:
     # Port intentionally not published; access only from app/worker inside Docker network.
     mem_limit: 384m
     logging: *default-logging
+
+networks:
+  tunnel_ingress:
+    name: pethome_tunnel_ingress
+    ipam:
+      config:
+        - subnet: 172.30.250.0/28
 
 volumes:
   pgdata:

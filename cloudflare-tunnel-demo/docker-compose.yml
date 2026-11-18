@@ -8,8 +8,10 @@ services:
     environment:
       - TUNNEL_TOKEN=${TUNNEL_TOKEN}
     networks:
-      - ps_project_default
+      pethome_tunnel_ingress:
+        # nginx accepts CF-Connecting-IP only from this connector address.
+        ipv4_address: 172.30.250.2
 
 networks:
-  ps_project_default:
+  pethome_tunnel_ingress:
     external: true

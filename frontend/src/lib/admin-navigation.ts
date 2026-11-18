@@ -10,7 +10,6 @@ export const STAFF_PERMISSION_LABELS: Record<string, string> = {
 export const ADMIN_GROUPS: AdminGroup[] = [
   { label: "Điều hành", description: "Nắm tình hình chung và các việc cần ưu tiên.", links: [
     { href: "/admin", label: "Tổng quan" },
-    { href: "/admin/operations", label: "Đối soát & công việc chờ", ownerOnly: true },
   ] },
   { label: "Trạm cứu hộ", description: "Tiếp nhận, chăm sóc và kết nối nhận nuôi tại Hà Nội.", links: [
     { href: "/admin/rescue", label: "Chăm sóc & tiếp nhận", permissions: ["rescue_manage", "rescue_care"] },
@@ -23,15 +22,16 @@ export const ADMIN_GROUPS: AdminGroup[] = [
     { href: "/admin/rescue/activity", label: "Báo cáo hoạt động trạm", permissions: ["rescue_manage"] },
     { href: "/admin/community/metrics", label: "Tình hình tin & nhận nuôi", permissions: ["rescue_manage"] },
   ] },
-  { label: "Shop", description: "Quản lý bán hàng, sản phẩm và kho.", links: [
+  { label: "Shop", description: "Bán hàng, kho và phần hiển thị cửa hàng (sản phẩm, menu, banner).", links: [
     { href: "/admin/shop", label: "Tổng quan Shop", permissions: ["warehouse", "customer_support"] },
-    { href: "/admin/shop/insights", label: "Biểu đồ & chi phí", permissions: ["warehouse"] },
     { href: "/admin/orders", label: "Đơn hàng", permissions: ["warehouse", "customer_support"] },
+    { href: "/admin/products", label: "Sản phẩm & giá", permissions: ["warehouse"] },
+    { href: "/admin/categories", label: "Danh mục & ảnh nền", permissions: ["warehouse"] },
+    { href: "/admin/shop/menu", label: "Thanh menu Shop", permissions: ["warehouse"] },
+    { href: "/admin/banners", label: "Banner trang chủ", permissions: ["warehouse"] },
+    { href: "/admin/promotions", label: "Mã khuyến mãi", permissions: ["warehouse"] },
     { href: "/admin/inventory-lots", label: "Kho & lô hàng", permissions: ["warehouse"] },
-    { href: "/admin/products", label: "Sản phẩm", ownerOnly: true },
-    { href: "/admin/categories", label: "Danh mục sản phẩm", ownerOnly: true },
-    { href: "/admin/shop/menu", label: "Thanh menu Shop", ownerOnly: true },
-    { href: "/admin/promotions", label: "Khuyến mãi", ownerOnly: true },
+    { href: "/admin/operations", label: "Đối soát & công việc chờ", permissions: ["warehouse"] },
     { href: "/admin/reports", label: "Báo cáo bán hàng", permissions: ["warehouse"] },
   ] },
   { label: "Chăm sóc khách hàng", description: "Tiếp nhận hỗ trợ và phản hồi khách mua hàng.", links: [
@@ -55,6 +55,14 @@ export function adminGroups(role?: string, permissions: string[] = []) {
 
 export function canManagePlatform(user?: { role?: string; staff_permissions?: string[] } | null) {
   return user?.role === "owner" || (["warehouse_staff", "cskh_staff"].includes(user?.role ?? "") && user?.staff_permissions?.includes("platform_manage") === true);
+}
+
+/** Sản phẩm, danh mục, menu, banner — nhân viên kho vận hành hàng ngày. */
+export function canManageShopCatalog(user?: { role?: string; staff_permissions?: string[] } | null) {
+  if (!user) return false;
+  if (user.role === "owner") return true;
+  if (canManagePlatform(user)) return true;
+  return user.role === "warehouse_staff" && user.staff_permissions?.includes("warehouse") === true;
 }
 
 // Match the most specific visible route, including nested detail pages.

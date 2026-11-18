@@ -27,6 +27,7 @@ htmlcov/
 qa-e2e/community-qa.json
 frontend/openapi.generated.json
 .local-backups/
+/cookie.txt
 
 frontend/node_modules/*
 

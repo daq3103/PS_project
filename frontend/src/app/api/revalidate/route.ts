@@ -3,7 +3,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
-const allowed = new Set(["products", "categories", "community", "rescue", "station-config"]);
+const allowed = new Set(["products", "categories", "community", "rescue", "station-config", "home-banners"]);
 
 export async function POST(req: NextRequest) {
   const secret = process.env.REVALIDATE_SECRET;
@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
     if (tag === "products" || tag === "categories") {
       revalidatePath("/c/[category_slug]", "page");
     }
+    if (tag === "home-banners") revalidatePath("/");
     if (tag === "community") revalidatePath("/tram-cuu-ho/[slug]", "page");
     if (tag === "rescue") revalidatePath("/tram-cuu-ho/be/[slug]", "page");
   }

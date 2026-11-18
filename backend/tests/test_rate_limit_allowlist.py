@@ -9,9 +9,21 @@ from app.core import rate_limit
 from app.modules.community import guards
 
 
-def request(ip="10.253.247.2", forwarded=None):
+def request(ip="10.253.247.2", forwarded=None, cloudflare=None):
     headers = [(b"x-forwarded-for", forwarded.encode())] if forwarded else []
+    if cloudflare:
+        headers.append((b"cf-connecting-ip", cloudflare.encode()))
     return Request({"type": "http", "client": (ip, 1234), "headers": headers})
+
+
+@pytest.mark.parametrize("visitor", ["198.51.100.10", "198.51.100.11", "2001:db8::10"])
+def test_client_ip_uses_normalized_proxy_ip_and_ignores_raw_cloudflare_header(monkeypatch, visitor):
+    monkeypatch.setattr(
+        rate_limit, "get_settings", lambda: SimpleNamespace(trusted_proxy_cidrs="172.18.0.0/16")
+    )
+    forged = "203.0.113.9"
+    assert rate_limit.client_ip(request("172.18.0.5", visitor, forged)) == visitor
+    assert rate_limit.client_ip(request("198.51.100.5", visitor, forged)) == "198.51.100.5"
 
 
 @pytest.mark.parametrize(

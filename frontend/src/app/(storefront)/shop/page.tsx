@@ -1,5 +1,6 @@
 import { pageMetadata } from "@/lib/seo";
 import { HOME_CATEGORIES } from "@/lib/catalog-navigation";
+import { categoryBackgroundIsRemote, categoryBackgroundSrc } from "@/lib/category-background";
 import Image from "next/image";
 import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
@@ -8,11 +9,6 @@ import { api, type CategoryDto, type ProductDto } from "@/lib/api-client";
 export function generateMetadata() { return pageMetadata("Shop thú cưng — Thức ăn và đồ dùng chó mèo", "Khám phá thức ăn, đồ dùng và phụ kiện dành cho chó mèo tại PetHome. Xem giá, lựa chọn sản phẩm và tình trạng hàng.", "/shop"); }
 
 export const revalidate = 60;
-
-const CATEGORY_ART: Record<string, string> = {
-  "thuc-an-hat": "/brand/cat-food.jpg",
-  "phu-kien": "/brand/cat-accessories.jpg",
-};
 
 export default async function ShopPage() {
   let products: ProductDto[] = [];
@@ -85,9 +81,10 @@ export default async function ShopPage() {
               className="group relative block aspect-[16/9] overflow-hidden rounded-sm"
             >
               <Image
-                src={CATEGORY_ART[c.slug] ?? "/brand/bg-texture.jpg"}
+                src={categoryBackgroundSrc(c)}
                 alt=""
                 fill
+                unoptimized={categoryBackgroundIsRemote(categoryBackgroundSrc(c))}
                 className="object-cover transition duration-500 group-hover:scale-105"
                 sizes="(max-width: 768px) 100vw, 50vw"
               />

@@ -19,6 +19,7 @@ from app.models.commerce import CartItem, Order, OrderItem
 from app.models.fulfillment import Payment
 from app.models.operations import CheckoutQuote
 from app.modules.cart import service as cart_service
+from app.modules.catalog.free_shipping import regional_minimum
 from app.modules.inventory.fefo_service import allocate_inventory_fefo
 from app.modules.order.pricing import allocate_discount, fingerprint
 from app.modules.order.schemas import CheckoutItemIn, CheckoutRequest, OrderOut
@@ -143,6 +144,9 @@ async def checkout(
     else:
         raise HTTPException(422, "Vui lòng xem lại báo giá trước khi đặt hàng.")
 
+    totals.pop("free_shipping_source", None)
+    totals.pop("free_shipping_remaining", None)
+
     order_code = _gen_order_code()
     for _ in range(5):
         clash = await session.scalar(select(Order.id).where(Order.order_code == order_code))
@@ -223,6 +227,7 @@ async def price_lines(session, lines, body, user_id):
     shipping_discount = 0
     promotion_id = None
     coupon_snapshot = None
+    promo = None
     if body.promo_code:
         promo = await promo_service.validate_promo(
             session,
@@ -237,11 +242,21 @@ async def price_lines(session, lines, body, user_id):
         promotion_id = promo.id
         coupon_snapshot = promo.code
 
+    minimum = await regional_minimum(session, body.shipping_address)
+    shipping_details: dict[str, str | int] = {}
+    if minimum is not None and subtotal >= minimum:
+        shipping_discount = shipping_fee
+        shipping_details["free_shipping_source"] = "region"
+    elif promo is not None and promo.discount_type == "free_shipping":
+        shipping_details["free_shipping_source"] = "promo"
+    elif minimum is not None and shipping_fee > 0:
+        shipping_details["free_shipping_remaining"] = minimum - subtotal
+
     total = max(0, subtotal - discount_amount + shipping_fee - shipping_discount)
 
     return {"subtotal_amount": subtotal, "discount_amount": discount_amount,
             "shipping_fee": shipping_fee, "shipping_discount": shipping_discount,
-            "total_amount": total}, promotion_id, coupon_snapshot
+            "total_amount": total, **shipping_details}, promotion_id, coupon_snapshot
 
 
 async def create_quote(session, *, user_id, guest_token, body):

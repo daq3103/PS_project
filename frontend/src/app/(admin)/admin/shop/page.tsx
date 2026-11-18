@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type DashboardOut, type OrderOut } from "@/lib/api-client";
 import { formatVnd } from "@/lib/format";
+import { FreeShippingRules } from "@/components/admin/FreeShippingRules";
 import { KpiCard } from "@/components/admin/KpiCard";
 import { DataTable } from "@/components/admin/DataTable";
 import type { Column } from "@/components/admin/DataTable";
@@ -153,6 +154,7 @@ export default function AdminDashboardPage() {
               />
             </div>
           </div>
+          <FreeShippingRules />
         </>
       )}
     </div>

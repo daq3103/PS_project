@@ -24,6 +24,7 @@ from app.models.community import (
     CommunityReport,
     CommunityUpload,
 )
+from app.models.free_shipping import FreeShippingRule as FreeShippingRule
 from app.models.fulfillment import CarrierAccount, Fulfillment, Payment, WebhookEvent
 from app.models.inventory import InventoryLot, LotAllocation, ReturnedStock, StockMovement
 from app.models.navigation import ShopNavigationSettings

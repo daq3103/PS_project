@@ -309,6 +309,13 @@ export const api = {
     apiFetch<{ shipping_base_fee: number; shipping_per_kg_fee: number }>("/api/v1/admin/shop/shipping", {
       method: "PUT", body: JSON.stringify(body), cache: "no-store",
     }),
+  adminFreeShippingRules: () => apiFetch<FreeShippingRule[]>("/api/v1/admin/shop/shipping/rules", { cache: "no-store" }),
+  saveFreeShippingRule: (body: Omit<FreeShippingRule, "id">, id?: number) =>
+    apiFetch<FreeShippingRule>(`/api/v1/admin/shop/shipping/rules${id === undefined ? "" : `/${id}`}`, {
+      method: id === undefined ? "POST" : "PUT", body: JSON.stringify(body), cache: "no-store",
+    }),
+  deleteFreeShippingRule: (id: number) =>
+    apiFetch<void>(`/api/v1/admin/shop/shipping/rules/${id}`, { method: "DELETE", cache: "no-store" }),
   createCategory: (body: { name: string; slug: string; parent_id?: string | null; sort_order?: number; is_active?: boolean }) =>
     apiFetch<CategoryDto>("/api/v1/categories", {
       method: "POST", body: JSON.stringify(body), cache: "no-store",
@@ -884,7 +891,15 @@ export type ShopOverview = { date_from: string; date_to: string; daily: {day: st
 export type ShopExpenseInput = { spent_on: string; category: "shipping" | "supplies" | "other"; amount: number; note: string; reference?: string | null };
 export type ShopExpense = ShopExpenseInput & { id: string; actor_user_id: string; actor_name?: string; voided_by_name?: string | null; created_at: string; voided_at: string | null; void_reason: string | null; receipts: {id: string; created_at: string}[] };
 
+export type FreeShippingRule = {
+  id: number;
+  enabled: boolean;
+  minimum_subtotal: number;
+  areas: { province_id: number; districts: string[] }[];
+};
+
 export type ShippingAddressInput = {
+  province_id?: number;
   full_address?: string;
   province?: string;
   district?: string;
@@ -918,7 +933,7 @@ export type CheckoutResponse = {
   reservation_expires_at?: string | null;
 };
 
-export type CheckoutQuote = {quote_id: string; expires_at: string; subtotal_amount: number; discount_amount: number; shipping_fee: number; shipping_discount: number; total_amount: number};
+export type CheckoutQuote = {quote_id: string; expires_at: string; subtotal_amount: number; discount_amount: number; shipping_fee: number; shipping_discount: number; total_amount: number; free_shipping_source?: "region" | "promo"; free_shipping_remaining?: number};
 export type SupportTicket = {id: string; order_id?: string | null; subject: string; topic: string; status: string; created_at: string; updated_at: string; messages?: {id: string; author_type: string; content: string; created_at: string}[]};
 export type OperationsReport = {jobs: {id: string; task: string; status: string; attempts: number; last_error?: string; created_at: string}[]; cases: {id: string; order_code: string; kind: string; amount: number; status: string; created_at: string}[]};
 

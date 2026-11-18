@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, type CheckoutResponse, type CheckoutQuote } from "@/lib/api-client";
+import { CheckoutRegion, useCheckoutRegion } from "@/components/CheckoutRegion";
 import { formatVnd } from "@/lib/format";
 import { contactPhoneError } from "@/lib/phone";
 
@@ -23,6 +24,8 @@ export default function CheckoutPage() {
   const [emailError, setEmailError] = useState("");
   const emailEdited = useRef(false);
   const [address, setAddress] = useState("");
+  const region = useCheckoutRegion();
+  const { prefill: prefillRegion } = region;
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "vietqr">("cod");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -71,12 +74,13 @@ export default function CheckoutPage() {
         if (!d) return;
         setName(d.recipient_name);
         setPhone(d.recipient_phone);
+        prefillRegion(d.province_name, d.district_name);
         setAddress(d.full_address || [d.street_address, d.ward_name, d.district_name, d.province_name].filter(Boolean).join(", "));
       } catch {
         // Guests can proceed without a profile or saved address.
       }
     })();
-  }, []);
+  }, [prefillRegion]);
 
   const canSubmit = useMemo(
     () => name.trim() && phone.trim() && address.trim().length >= 10,
@@ -85,6 +89,12 @@ export default function CheckoutPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!region.catalogError && !region.province) {
+      setQuote(null);
+      setError(region.provinces.length ? "Vui lòng chọn tỉnh/thành phố." : "Đang tải danh mục tỉnh/thành phố. Vui lòng chờ.");
+      e.currentTarget.querySelector<HTMLSelectElement>('[name="shipping_province"]')?.focus();
+      return;
+    }
     if (!canSubmit) return;
     const invalidPhone = contactPhoneError(phone);
     setPhoneError(invalidPhone);
@@ -103,7 +113,7 @@ export default function CheckoutPage() {
         customer_name: name.trim(),
         customer_phone: phone.trim(),
         customer_email: email.trim() || undefined,
-        shipping_address: { full_address: address.trim() },
+        shipping_address: { full_address: address.trim(), ...region.shippingFields },
         payment_method: paymentMethod,
         promo_code: promo.trim() || undefined,
       };
@@ -185,6 +195,7 @@ export default function CheckoutPage() {
         <Field label="Số điện thoại" value={phone} onChange={value => { setPhone(value); setPhoneError(""); }} required type="tel" error={phoneError} />
         <Field label="Email (không bắt buộc)" name="customer_email" value={email} onChange={value => { emailEdited.current = true; setEmail(value); setEmailError(""); }} type="email" error={emailError} maxLength={255} />
         <p className="text-xs text-ink-muted">Dùng để nhận xác nhận và liên kết theo dõi đơn hàng.</p>
+        <CheckoutRegion region={region} onChange={() => setQuote(null)} />
         <Field label="Địa chỉ nhận hàng (số nhà, đường, phường/xã, tỉnh/thành phố)" value={address} onChange={setAddress} required />
         <Field label="Mã giảm giá (nếu có)" value={promo} onChange={setPromo} />
 
@@ -214,7 +225,15 @@ export default function CheckoutPage() {
         {quote && <section aria-label="Chi tiết thanh toán" className="space-y-2 rounded-2xl border border-line bg-paper p-4 text-sm" aria-live="polite">
           <p className="flex justify-between"><span>Tiền hàng</span><span>{formatVnd(quote.subtotal_amount)}</span></p>
           <p className="flex justify-between"><span>Giảm giá</span><span>−{formatVnd(quote.discount_amount)}</span></p>
-          <p className="flex justify-between"><span>Phí giao hàng</span><span>{formatVnd(quote.shipping_fee - quote.shipping_discount)}</span></p>
+          <p className="flex justify-between gap-2"><span>Phí giao hàng</span><span className="text-right">
+            {quote.shipping_fee === quote.shipping_discount ? "Miễn phí giao hàng" : formatVnd(quote.shipping_fee - quote.shipping_discount)}
+          </span></p>
+          {quote.free_shipping_source && <p className="text-forest">
+            {quote.free_shipping_source === "region" ? "Áp dụng theo khu vực giao hàng." : "Áp dụng theo mã giảm giá."}
+          </p>}
+          {quote.free_shipping_remaining != null && <p className="text-forest">
+            Mua thêm {formatVnd(quote.free_shipping_remaining)} để được miễn phí giao hàng.
+          </p>}
           <p className="flex justify-between border-t border-line pt-3 text-base font-semibold text-forest"><span>Tổng thanh toán</span><span>{formatVnd(quote.total_amount)}</span></p>
           <p className="text-xs text-ink-muted">Báo giá có hiệu lực đến {new Date(quote.expires_at).toLocaleTimeString("vi-VN")}. Hàng được giữ sau khi đặt thành công.</p>
         </section>}

@@ -53,6 +53,7 @@ FIELD_LABELS: dict[str, str] = {
     "carrier_code": "Đơn vị vận chuyển", "package_count": "Số kiện", "total_weight_grams": "Tổng cân nặng (g)",
     "minimum_subtotal": "Tiền hàng tối thiểu (VNĐ)", "areas": "Khu vực miễn phí giao hàng",
     "districts": "Quận/huyện", "rule_id": "Mã quy tắc",
+    "is_published": "Xuất bản", "product_summary": "Tóm tắt trên trang sản phẩm",
     # banners
     "slides": "Banner", "href": "Đường dẫn", "image_key": "Ảnh", "interval_seconds": "Thời gian chuyển ảnh (giây)",
     "enabled": "Bật", "label": "Tên hiển thị", "visible": "Hiển thị", "key": "Mã",

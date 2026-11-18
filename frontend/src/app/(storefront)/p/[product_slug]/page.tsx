@@ -1,6 +1,7 @@
 import { pageMetadata, productDescription, productImage, productStructuredData } from "@/lib/seo";
 import { ProductMediaGallery } from "@/components/ProductMediaGallery";
 import { ProductDescription } from "@/components/ProductDescription";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
 import { VariantStockBox } from "@/components/VariantStockBox";
@@ -43,6 +44,7 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
     is_active: v.is_active,
   }));
 
+  const policies = api.listPolicies().catch(() => []);
   let related: ProductDto[] = [];
   try {
     related = await api.listProducts(
@@ -51,6 +53,9 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
   } catch {
     related = [];
   }
+  const productPolicies = (await policies)
+    .filter(policy => (policy.slug === "doi-tra" || policy.slug === "giao-hang") && policy.product_summary)
+    .sort((a, b) => Number(b.slug === "doi-tra") - Number(a.slug === "doi-tra"));
   const relatedProducts = related.filter((p) => p.id !== product.id).slice(0, 4);
 
   const activeVariants = product.variants.filter((v) => v.is_active);
@@ -76,7 +81,6 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
           <InfoCard title="Đổi / trả">
             <ul className="list-disc space-y-1 pl-4 text-sm text-ink-muted">
               <li>Kiểm tra hàng trước khi thanh toán</li>
-              <li>Liên hệ trong 24h nếu lỗi sản phẩm</li>
               <li>Giữ nguyên bao bì để đổi trả</li>
             </ul>
           </InfoCard>
@@ -99,6 +103,18 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
         )}
 
         <VariantStockBox productId={product.id} productSlug={product.slug} initial={initialStock} />
+        {productPolicies.length > 0 && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
+            {productPolicies.map((policy, index) => (
+              <span key={policy.slug} className="inline-flex items-center gap-x-2">
+                {index > 0 && <span aria-hidden="true">·</span>}
+                <Link href={`/chinh-sach/${policy.slug}`} className="text-forest underline">
+                  {policy.product_summary}
+                </Link>
+              </span>
+            ))}
+          </p>
+        )}
 
         <div className="mt-8 space-y-4 border-t border-line pt-6 text-sm">
           <InfoRow label="Mã sản phẩm" value={product.slug} />

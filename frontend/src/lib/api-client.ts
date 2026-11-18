@@ -13,6 +13,14 @@ function apiBase(): string {
   return "/api/proxy";
 }
 
+export type PolicyLink = { slug: string; title: string; product_summary: string | null };
+export type PublicPolicy = PolicyLink & { content: string };
+export type PolicyUpdate = Pick<PublicPolicy, "title" | "content" | "product_summary"> & {
+  is_published: boolean;
+  sort_order: number;
+};
+export type AdminPolicy = PublicPolicy & PolicyUpdate & { id: number; updated_at: string };
+
 export type VariantDto = {
   id: string;
   sku: string;
@@ -301,6 +309,15 @@ export const api = {
   saveShopNavigation: (items: ShopNavItem[]) => apiFetch<ShopNavItem[]>("/api/v1/admin/shop/navigation", {
     method: "PUT", body: JSON.stringify({ items }), cache: "no-store",
   }),
+  listPolicies: (uncached = false) => apiFetch<PolicyLink[]>("/api/v1/shop/policies", {
+    cache: uncached ? "no-store" : undefined,
+  }),
+  getPolicy: (slug: string) => apiFetch<PublicPolicy>(`/api/v1/shop/policies/${encodeURIComponent(slug)}`, { cache: "no-store" }),
+  adminPolicies: () => apiFetch<AdminPolicy[]>("/api/v1/admin/shop/policies", { cache: "no-store" }),
+  savePolicy: (slug: string, body: PolicyUpdate) =>
+    apiFetch<AdminPolicy>(`/api/v1/admin/shop/policies/${encodeURIComponent(slug)}`, {
+      method: "PUT", body: JSON.stringify(body), cache: "no-store",
+    }),
   adminShopShipping: () =>
     apiFetch<{ shipping_base_fee: number; shipping_per_kg_fee: number }>("/api/v1/admin/shop/shipping", {
       cache: "no-store",

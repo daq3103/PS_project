@@ -20,6 +20,8 @@ from app.modules.cart.router import router as cart_router
 from app.modules.catalog.banners import router as home_banner_router
 from app.modules.catalog.free_shipping import router as free_shipping_router
 from app.modules.catalog.navigation import router as shop_navigation_router
+from app.modules.catalog.policies import admin_router as admin_policies_router
+from app.modules.catalog.policies import router as policies_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.catalog.shipping_settings import router as shop_shipping_router
 from app.modules.community.admin_router import router as community_admin_router
@@ -73,6 +75,8 @@ app.include_router(catalog_router)
 app.include_router(free_shipping_router)
 app.include_router(shop_navigation_router)
 app.include_router(home_banner_router)
+app.include_router(policies_router)
+app.include_router(admin_policies_router)
 app.include_router(shop_shipping_router)
 app.include_router(auth_router)
 app.include_router(address_router)

@@ -327,6 +327,11 @@ function CheckoutForm({query}: {query: string}) {
         >
           {loading ? "Đang xử lý…" : quote ? paymentMethod === "vietqr" ? "Xác nhận và thanh toán" : "Xác nhận đặt hàng" : "Kiểm tra tổng tiền"}
         </button>
+        <p className="text-center text-xs leading-6 text-ink-muted">
+          Đặt hàng là bạn đồng ý với{" "}
+          <Link href="/chinh-sach/doi-tra" className="text-forest underline">Chính sách đổi trả</Link>{" "}
+          và <Link href="/chinh-sach/bao-mat" className="text-forest underline">Chính sách bảo mật</Link>.
+        </p>
         </fieldset>
       </form>
     </div>

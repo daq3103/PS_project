@@ -75,14 +75,19 @@ export default function AdminDashboardPage() {
             Theo dõi đơn hàng, doanh thu và tình trạng kho.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest hover:bg-forest/8 disabled:opacity-50"
-        >
-          {loading ? "Đang tải…" : "Làm mới"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/shop/policies" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest hover:bg-forest/8">
+            Chính sách cửa hàng
+          </Link>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest hover:bg-forest/8 disabled:opacity-50"
+          >
+            {loading ? "Đang tải…" : "Làm mới"}
+          </button>
+        </div>
       </div>
 
       {error && <p className="mt-4 text-sm text-danger">{error}</p>}

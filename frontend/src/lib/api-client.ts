@@ -710,6 +710,18 @@ export const api = {
   adminDashboard: () =>
     apiFetch<DashboardOut>("/api/v1/admin/dashboard", { cache: "no-store" }),
 
+  adminPayOSTransactions: (status?: PayOSTransactionStatus, signal?: AbortSignal) =>
+    apiFetch<PayOSTransactionList>(
+      `/api/v1/admin/shop/transactions${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+      { cache: "no-store", signal },
+    ),
+
+  adminLookupPayOSTransaction: (orderCode: string, signal?: AbortSignal) =>
+    apiFetch<PayOSPaymentSnapshot>(
+      `/api/v1/admin/shop/transactions/${encodeURIComponent(orderCode)}/payos`,
+      { cache: "no-store", signal },
+    ),
+
   adminStaffUsers: (q = "") =>
     apiFetch<StaffUserDto[]>(`/api/v1/admin/staff/users${q ? `?q=${encodeURIComponent(q)}` : ""}`, { cache: "no-store" }),
 
@@ -1226,6 +1238,32 @@ export type ReportOut = {
   reason: string;
   status: "pending" | "resolved" | "dismissed";
   created_at: string;
+};
+
+export type PayOSTransactionStatus = "matched" | "amount_mismatch" | "order_not_found" | "duplicate";
+
+export type PayOSTransaction = {
+  id: number;
+  received_at: string;
+  order_code: string;
+  amount: number;
+  description: string | null;
+  reference: string;
+  counter_account_name: string | null;
+  counter_account_number: string | null;
+  order_id: string | null;
+  shop_order_code: string | null;
+  status: PayOSTransactionStatus;
+  status_label: string;
+};
+
+export type PayOSTransactionList = { items: PayOSTransaction[]; matched_total: number };
+
+export type PayOSPaymentSnapshot = {
+  status: string;
+  amount: number;
+  amountPaid: number;
+  transactions: { reference: string; amount: number; description: string | null }[];
 };
 
 export type DashboardOut = {

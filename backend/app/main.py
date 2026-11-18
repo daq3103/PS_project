@@ -12,6 +12,7 @@ from app.modules.admin.operations_router import router as operations_router
 from app.modules.admin.reporting_router import router as reporting_router
 from app.modules.admin.router import router as admin_router
 from app.modules.admin.shop_finance_router import router as shop_finance_router
+from app.modules.admin.shop_transactions_router import router as shop_transactions_router
 from app.modules.admin.staff_router import router as staff_admin_router
 from app.modules.analytics.metrics import MetricsMiddleware
 from app.modules.analytics.router import admin_router as analytics_admin_router
@@ -97,6 +98,7 @@ app.include_router(admin_router)
 app.include_router(archive_router)
 app.include_router(reporting_router)
 app.include_router(shop_finance_router)
+app.include_router(shop_transactions_router)
 app.include_router(staff_admin_router)
 app.include_router(community_admin_router)
 app.include_router(analytics_router)

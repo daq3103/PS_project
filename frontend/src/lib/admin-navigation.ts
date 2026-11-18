@@ -26,6 +26,7 @@ export const ADMIN_GROUPS: AdminGroup[] = [
     { href: "/admin/shop", label: "Tổng quan Shop", permissions: ["warehouse", "customer_support"] },
     { href: "/admin/shop/policies", label: "Chính sách cửa hàng", permissions: ["warehouse", "customer_support"] },
     { href: "/admin/orders", label: "Đơn hàng", permissions: ["warehouse", "customer_support"] },
+    { href: "/admin/shop/transactions", label: "Lịch sử giao dịch", permissions: ["warehouse", "customer_support"] },
     { href: "/admin/products", label: "Sản phẩm & giá", permissions: ["warehouse"] },
     { href: "/admin/categories", label: "Danh mục & ảnh nền", permissions: ["warehouse"] },
     { href: "/admin/shop/menu", label: "Thanh menu Shop", permissions: ["warehouse"] },

@@ -35,6 +35,7 @@ from app.models.operations import (
     SupportMessage,
     SupportTicket,
 )
+from app.models.payos_transaction_log import PayOSTransactionLog
 from app.models.policy_page import PolicyPage as PolicyPage
 from app.models.rescue import (
     RescueAnimal,
@@ -96,6 +97,7 @@ __all__ = [
     "OrderItem",
     "OrderStatusHistory",
     "Payment",
+    "PayOSTransactionLog",
     "CarrierAccount",
     "Fulfillment",
     "WebhookEvent",

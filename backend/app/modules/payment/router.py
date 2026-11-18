@@ -16,6 +16,7 @@ from app.models.fulfillment import Payment, WebhookEvent
 from app.modules.payment.mock_vietqr import MockVietQRProvider
 from app.modules.payment.payos import online_available, verify_data
 from app.modules.payment.settlement import apply_receipt
+from app.modules.payment.transaction_log import TransactionStatus, record_transaction
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 
@@ -142,14 +143,22 @@ async def payos_webhook(request: Request, session: AsyncSession = Depends(get_db
         {"reference": reference, "amount": amount, "orderCode": provider_code, "currency": "VND"},
     )
     if not event_id:
+        await record_transaction(session, data, TransactionStatus.DUPLICATE, payment, code)
         await session.commit()
         return {"status": "duplicate_ignored"}
     if not payment:
         event = await session.get(WebhookEvent, event_id)
         event.process_status = "failed"
         event.error_message = "payment_not_found"
+        await record_transaction(session, data, TransactionStatus.ORDER_NOT_FOUND, payment, code)
         await session.commit()
         return {"status": "recorded_unmatched"}
     result = await apply_receipt(session, payment.id, amount)
+    status = (
+        TransactionStatus.MATCHED
+        if amount == payment.expected_amount or result == "succeeded"
+        else TransactionStatus.AMOUNT_MISMATCH
+    )
+    await record_transaction(session, data, status, payment, code)
     await session.commit()
     return {"status": "ok", "payment_status": result}

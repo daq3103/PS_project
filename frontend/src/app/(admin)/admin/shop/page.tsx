@@ -76,6 +76,9 @@ export default function AdminDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/shop/transactions" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest hover:bg-forest/8">
+            Lịch sử giao dịch
+          </Link>
           <Link href="/admin/shop/policies" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest hover:bg-forest/8">
             Chính sách cửa hàng
           </Link>

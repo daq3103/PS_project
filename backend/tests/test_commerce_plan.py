@@ -122,14 +122,13 @@ async def test_last_item_concurrent_and_idempotent_checkout():
     assert again.status == "pending"  # COD needs staff confirmation.
     async with factory() as db:
         assert (await db.get(InventoryLot, lot.id)).qty_reserved == 1
-        assert (
-            await db.scalar(
-                select(func.count())
-                .select_from(CommerceJob)
-                .where(CommerceJob.business_key.like(f"%{again.id}"))
-            )
-            == 1
-        )
+        keys = (await db.scalars(
+            select(CommerceJob.business_key).where(CommerceJob.business_key.like(f"%{again.id}"))
+        )).all()
+        assert set(keys) == {
+            f"notify_shop_order:new:telegram:{again.id}",
+            f"notify_shop_order:new:email:{again.id}",
+        }
 
 
 @pytest.mark.asyncio

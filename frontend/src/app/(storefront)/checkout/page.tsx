@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api, type CheckoutResponse, type CheckoutQuote } from "@/lib/api-client";
 import { formatVnd } from "@/lib/format";
 import { contactPhoneError } from "@/lib/phone";
@@ -17,10 +16,12 @@ function newIdempotencyKey(): string {
 }
 
 export default function CheckoutPage() {
-  const router = useRouter();
   const [idempotencyKey] = useState(newIdempotencyKey);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const emailEdited = useRef(false);
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "vietqr">("cod");
   const [loading, setLoading] = useState(false);
@@ -63,7 +64,8 @@ export default function CheckoutPage() {
     void (async () => {
       try {
         const me = await api.me();
-        if (!me.user) { router.replace("/login?next=%2Fcheckout"); return; }
+        if (!me.user) return;
+        if (!emailEdited.current) setEmail(me.user.email || "");
         const addrs = await api.listAddresses();
         const d = addrs.find((a) => a.is_default) ?? addrs[0];
         if (!d) return;
@@ -71,10 +73,10 @@ export default function CheckoutPage() {
         setPhone(d.recipient_phone);
         setAddress(d.full_address || [d.street_address, d.ward_name, d.district_name, d.province_name].filter(Boolean).join(", "));
       } catch {
-        router.replace("/login?next=%2Fcheckout");
+        // Guests can proceed without a profile or saved address.
       }
     })();
-  }, [router]);
+  }, []);
 
   const canSubmit = useMemo(
     () => name.trim() && phone.trim() && address.trim().length >= 10,
@@ -86,16 +88,21 @@ export default function CheckoutPage() {
     if (!canSubmit) return;
     const invalidPhone = contactPhoneError(phone);
     setPhoneError(invalidPhone);
-    if (invalidPhone) return;
+    const emailControl = (e.currentTarget as HTMLFormElement).elements.namedItem("customer_email");
+    const invalidEmail = emailControl instanceof HTMLInputElement && emailControl.validity.typeMismatch
+      ? "Vui lòng nhập địa chỉ email hợp lệ." : "";
+    setEmailError(invalidEmail);
+    if (invalidPhone || invalidEmail) return;
     setLoading(true);
     setError("");
     try {
-      const me = await api.me();
-      if (!me.user) { router.push("/login?next=%2Fcheckout"); return; }
+      // Establish the guest cookie and CSRF token before quoting or placing an order.
+      await api.me();
       const body = {
         idempotency_key: idempotencyKey,
         customer_name: name.trim(),
         customer_phone: phone.trim(),
+        customer_email: email.trim() || undefined,
         shipping_address: { full_address: address.trim() },
         payment_method: paymentMethod,
         promo_code: promo.trim() || undefined,
@@ -172,10 +179,12 @@ export default function CheckoutPage() {
         </Link>
       </p>
 
-      <form onSubmit={onSubmit} onChange={() => setQuote(null)} className="mt-8 space-y-4">
+      <form noValidate onSubmit={onSubmit} onChange={() => setQuote(null)} className="mt-8 space-y-4">
         <fieldset disabled={loading} className="space-y-4">
         <Field label="Họ tên" value={name} onChange={setName} required />
         <Field label="Số điện thoại" value={phone} onChange={value => { setPhone(value); setPhoneError(""); }} required type="tel" error={phoneError} />
+        <Field label="Email (không bắt buộc)" name="customer_email" value={email} onChange={value => { emailEdited.current = true; setEmail(value); setEmailError(""); }} type="email" error={emailError} maxLength={255} />
+        <p className="text-xs text-ink-muted">Dùng để nhận xác nhận và liên kết theo dõi đơn hàng.</p>
         <Field label="Địa chỉ nhận hàng (số nhà, đường, phường/xã, tỉnh/thành phố)" value={address} onChange={setAddress} required />
         <Field label="Mã giảm giá (nếu có)" value={promo} onChange={setPromo} />
 
@@ -225,24 +234,30 @@ export default function CheckoutPage() {
 
 function Field({
   label,
+  name,
   value,
   onChange,
   type = "text",
   required,
   error,
+  maxLength,
 }: {
   label: string;
+  name?: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
   required?: boolean;
   error?: string;
+  maxLength?: number;
 }) {
   return (
     <label className="block text-sm">
       <span className="text-ink-muted">{label}</span>
       <input
+        name={name}
         type={type}
+        maxLength={maxLength}
         value={value}
         required={required}
         aria-invalid={!!error}

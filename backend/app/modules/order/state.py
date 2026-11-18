@@ -9,6 +9,9 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.commerce import Order, OrderStatusHistory
+from app.worker.commerce_outbox import record_job
+
+CUSTOMER_EMAIL_STATUSES = frozenset({"confirmed", "shipped", "delivered", "cancelled"})
 
 
 async def transition_order(
@@ -44,5 +47,10 @@ async def transition_order(
             note=note,
         )
     )
+    if to_status in CUSTOMER_EMAIL_STATUSES:
+        await record_job(
+            session, "send_order_status_email", f"{order_id}:{to_status}",
+            {"order_id": str(order_id), "order_status": to_status, "note": note if to_status == "cancelled" else None},
+        )
     await session.flush()
     return order

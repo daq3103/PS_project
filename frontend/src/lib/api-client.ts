@@ -152,7 +152,7 @@ function readableApiError(detail: unknown, fallback: string, specific = false): 
       recipient_name: "Người nhận", recipient_phone: "SĐT người nhận", province_name: "Tỉnh / TP",
       district_name: "Quận / Huyện", ward_name: "Phường / Xã", street_address: "Địa chỉ",
       customer_phone: "Số điện thoại", phone: "Số điện thoại", contact_phone: "Điện thoại",
-      customer_name: "Họ tên", full_name: "Họ tên", full_address: "Địa chỉ", shipping_address: "Địa chỉ nhận hàng",
+      customer_email: "Email nhận đơn", customer_name: "Họ tên", full_name: "Họ tên", full_address: "Địa chỉ", shipping_address: "Địa chỉ nhận hàng",
       location_detail: "Địa điểm công khai", title: "Tiêu đề", event_at: "Thời gian",
     };
     const fields = detail.flatMap(issue => {
@@ -502,6 +502,9 @@ export const api = {
 
   getOrder: (orderId: string) =>
     apiFetch<OrderOut>(`/api/v1/orders/${orderId}`, { cache: "no-store" }),
+
+  adminPendingOrderCount: () =>
+    apiFetch<{ pending_orders: number }>("/api/v1/admin/orders/pending-count", { cache: "no-store" }),
 
   adminListOrders: (params?: {
     view?: "active" | "closed" | "all";
@@ -926,6 +929,7 @@ export type TrackedOrderOut = {
   customer_name: string;
   customer_phone?: string | null;
   customer_phone_masked: string;
+  cancel_reason?: string | null;
   shipping_address: Record<string, string | undefined>;
   total_amount: number;
   created_at: string;
@@ -958,6 +962,7 @@ export type OrderOut = {
   total_amount: number;
   created_at: string;
   updated_at?: string;
+  reservation_expires_at?: string | null;
   tracking_code?: string | null;
   label_print_url?: string | null;
   package_count?: number | null;

@@ -111,6 +111,7 @@ class OrderTrackOut(BaseModel):
     total_amount: int
     customer_name: str
     customer_phone_masked: str
+    cancel_reason: str | None = None
     shipping_address: dict[str, Any]
     created_at: datetime
     items: list[OrderItemOut] = []

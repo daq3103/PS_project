@@ -110,6 +110,7 @@ class OrderListOut(BaseModel):
     customer_name: str
     customer_phone: str
     created_at: datetime
+    reservation_expires_at: datetime | None = None
     tracking_code: str | None = None
     label_print_url: str | None = None
     package_count: int | None = None
@@ -405,6 +406,25 @@ async def list_orders(
             base.total_weight_grams = ff.total_weight_grams
         out.append(base)
     return out
+
+
+class PendingOrderCount(BaseModel):
+    pending_orders: int
+
+
+@router.get("/orders/pending-count", response_model=PendingOrderCount)
+async def pending_order_count(
+    response: Response,
+    _staff: User = Depends(require_staff_user),
+    session: AsyncSession = Depends(get_db),
+) -> PendingOrderCount:
+    response.headers["Cache-Control"] = "no-store"
+    count = await session.scalar(
+        select(func.count()).select_from(Order).where(
+            Order.status == "pending", visible(Order.id, "orders")
+        )
+    )
+    return PendingOrderCount(pending_orders=count or 0)
 
 
 @router.get("/orders/{order_id}", response_model=OrderDetailOut)

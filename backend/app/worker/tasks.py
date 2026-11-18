@@ -5,10 +5,8 @@ from __future__ import annotations
 import logging
 import os
 from datetime import UTC, datetime, timedelta
-from html import escape
 from uuid import UUID
 
-import httpx
 from arq import cron
 from arq.connections import RedisSettings
 from sqlalchemy import func, select, text
@@ -25,6 +23,11 @@ from app.modules.promotion import service as promo_service
 from app.modules.rescue.maintenance import cleanup_rescue_files, maintain_rescue
 from app.modules.shipping.mock_ghn import MockGHNProvider
 from app.worker.commerce_outbox import dispatch_commerce_jobs, record_job
+from app.worker.order_notifications import (
+    queue_cod_expiry_warnings,
+    reservation_expiry_reason,
+    send_order_confirmation_email,
+)
 from app.worker.community_tasks import (
     cleanup_community_data,
     dispatch_community_outbox,
@@ -42,43 +45,6 @@ async def revalidate_product_cache(
 
     await send_tags({"products"})
     return {"ok": True}
-
-
-async def send_order_confirmation_email(ctx: dict, order_id: str, delivery_key: str | None = None) -> dict:
-    oid = UUID(order_id)
-    api_key = os.environ.get("RESEND_API_KEY", "")
-    async with AsyncSessionLocal() as session:
-        order = await session.get(Order, oid)
-        if not order:
-            return {"status": "missing_order"}
-
-        if not order.customer_email:
-            return {"status": "not_requested"}
-
-        if not api_key:
-            logger.info("Order email is waiting for sender configuration")
-            await session.commit()
-            return {"status": "skipped_no_api_key"}
-
-        payload = {
-            "from": os.environ.get("RESEND_FROM", "orders@petshop.local"),
-            "to": [order.customer_email or "devnull@example.com"],
-            "subject": f"Xác nhận đơn {order.order_code}",
-            "html": f"<p>Cảm ơn {escape(order.customer_name)}! Mã đơn: <b>{escape(order.order_code)}</b></p>",
-        }
-        if get_settings().app_public_url:
-            from app.modules.order.tracking import tracking_token
-            url = get_settings().app_public_url.rstrip("/") + "/track-order#token=" + tracking_token(order.id)
-            payload["html"] += f'<p><a href="{escape(url, quote=True)}">Theo dõi đơn hàng</a> (liên kết có hiệu lực 7 ngày).</p>'
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(
-                "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {api_key}", "Idempotency-Key": delivery_key or f"order-confirmation-{order.id}"},
-                json=payload,
-            )
-            resp.raise_for_status()
-        await session.commit()
-        return {"status": "sent", "order_code": order.order_code}
 
 
 async def create_vietqr_payment_job(ctx: dict, order_id: str) -> dict:
@@ -227,6 +193,7 @@ async def expire_pending_reservations(ctx: dict) -> dict:
             )
         ).all()
         for order in orders:
+            reason = reservation_expiry_reason(order.payment_method)
             await promo_service.release_promo_on_cancel(session, order.id)
             await release_reservations(session, order.id)
             await transition_order(
@@ -235,15 +202,16 @@ async def expire_pending_reservations(ctx: dict) -> dict:
                 from_status="pending",
                 to_status="cancelled",
                 actor_type="system_cron",
-                note="Reservation expired (15m)",
+                note=reason,
             )
-            order.cancel_reason = "Reservation expired"
+            order.cancel_reason = reason
             order.reservation_expires_at = None
             if order.payment_status == "underpaid":
                 from app.modules.payment.settlement import record_case
                 received = await session.scalar(select(func.sum(Payment.actual_amount)).where(Payment.order_id == order.id, Payment.transaction_type == "charge"))
                 await record_case(session, order.id, "refund_required", int(received or 0), str(order.id))
             expired += 1
+        await queue_cod_expiry_warnings(session, now)
         await session.commit()
     return {"expired_orders": expired}
 

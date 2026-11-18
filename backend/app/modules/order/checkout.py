@@ -189,15 +189,23 @@ async def checkout(
         jobs.append(f"create_vietqr_payment:{order.id}")
     cart, _ = await cart_service._get_or_create_cart(session, user_id=user_id, guest_token=guest_token)
     await session.execute(delete(CartItem).where(CartItem.cart_id == cart.id))
-    jobs.append(f"send_order_confirmation_email:{order.id}")
+    if order.customer_email:
+        jobs.append(f"send_order_confirmation_email:{order.id}")
     from app.worker.commerce_outbox import record_job
+    from app.worker.order_notifications import SHOP_CHANNELS
     for job in jobs:
         task, oid = job.split(":", 1)
         await record_job(session, task, oid, {"order_id": oid})
+    for channel in SHOP_CHANNELS:
+        await record_job(
+            session, "notify_shop_order", f"new:{channel}:{order.id}",
+            {"order_id": str(order.id), "event": "new", "channel": channel},
+        )
+    jobs.append(f"notify_shop_order:{order.id}")
     await session.flush()
     await session.refresh(order)
     items = (await session.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all()
-    return OrderOut.from_order(order, list(items)), []
+    return OrderOut.from_order(order, list(items)), jobs
 
 
 def line_snapshot(lines):

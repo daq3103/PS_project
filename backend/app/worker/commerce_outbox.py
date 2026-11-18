@@ -25,6 +25,7 @@ async def record_job(session, task: str, reference: str, payload: dict):
 
 
 async def dispatch_commerce_jobs(ctx: dict):
+    from app.worker.order_notifications import notify_shop_order, send_order_status_email
     from app.worker.tasks import (
         create_shipment_job,
         create_vietqr_payment_job,
@@ -35,6 +36,8 @@ async def dispatch_commerce_jobs(ctx: dict):
         "create_vietqr_payment": create_vietqr_payment_job,
         "send_order_confirmation_email": send_order_confirmation_email,
         "create_shipment": create_shipment_job,
+        "notify_shop_order": notify_shop_order,
+        "send_order_status_email": send_order_status_email,
     }
     count = 0
     for _ in range(3):
@@ -54,7 +57,10 @@ async def dispatch_commerce_jobs(ctx: dict):
             )
             if not job:
                 break
-            if job.status == "running" and job.attempts >= 5:
+            # A timed-out Telegram/SMTP request may already have delivered the reminder.
+            is_cod_warning = job.task == "notify_shop_order" and job.payload.get("event") == "cod_expiry"
+            attempt_limit = 1 if is_cod_warning else 5
+            if job.status == "running" and job.attempts >= attempt_limit:
                 job.status = "failed"
                 job.last_error = "lease_exhausted"
                 job.lease_token = None
@@ -82,7 +88,7 @@ async def dispatch_commerce_jobs(ctx: dict):
             values = {"lease_until": None, "lease_token": None, "last_error": error}
             if error:
                 values.update(
-                    status="failed" if attempt >= 5 else "pending",
+                    status="failed" if attempt >= attempt_limit else "pending",
                     next_attempt_at=datetime.now(UTC)
                     + timedelta(seconds=min(3600, 30 * 2**attempt)),
                 )

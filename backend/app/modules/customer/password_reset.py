@@ -149,18 +149,35 @@ async def send_reset_code_email(email: str, code: str) -> None:
     })
 
 
-async def _deliver_email(email: str, payload: dict) -> None:
+def order_email_provider() -> str | None:
+    settings = get_settings()
+    gmail_ready = bool(settings.gmail_user.strip() and settings.gmail_app_password.get_secret_value().strip())
+    if gmail_ready and settings.password_reset_email_provider == "gmail":
+        return "gmail"
+    if settings.resend_api_key and settings.resend_from:
+        return "resend"
+    if gmail_ready:
+        return "gmail"
+    return None
+
+
+async def _deliver_email(
+    email: str, payload: dict, *, provider: str | None = None, delivery_key: str | None = None
+) -> None:
     settings = get_settings()
     payload = {**payload, "from": settings.resend_from, "to": [email]}
     try:
-        if settings.password_reset_email_provider == "gmail":
+        if (provider or settings.password_reset_email_provider) == "gmail":
             # smtplib is blocking: keep the API event loop free during TLS/login/delivery.
             await run_in_threadpool(_send_gmail, email, payload)
             return
+        headers = {"Authorization": f"Bearer {settings.resend_api_key}"}
+        if delivery_key:
+            headers["Idempotency-Key"] = delivery_key
         async with httpx.AsyncClient(timeout=15) as client:
             response = await client.post(
                 "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {settings.resend_api_key}"},
+                headers=headers,
                 json=payload,
             )
             response.raise_for_status()

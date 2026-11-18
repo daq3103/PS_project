@@ -2759,6 +2759,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/orders/pending-count": {
+        parameters: { query?: never; header?: never; path?: never; cookie?: never };
+        get: operations["pending_order_count_api_v1_admin_orders_pending_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/orders/{order_id}": {
         parameters: {
             query?: never;
@@ -5137,8 +5148,13 @@ export interface components {
              */
             discount_amount: number;
         };
+        /** PendingOrderCount */
+        PendingOrderCount: {
+            pending_orders: number;
+        };
         /** OrderListOut */
         OrderListOut: {
+            reservation_expires_at?: string | null;
             /**
              * Id
              * Format: uuid
@@ -5251,6 +5267,7 @@ export interface components {
         };
         /** OrderTrackOut */
         OrderTrackOut: {
+            cancel_reason?: string | null;
             /** Order Code */
             order_code: string;
             /** Status */
@@ -12439,6 +12456,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    pending_order_count_api_v1_admin_orders_pending_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: { access_token?: string | null };
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["PendingOrderCount"] };
+            };
+            422: {
+                headers: { [name: string]: unknown };
+                content: { "application/json": components["schemas"]["HTTPValidationError"] };
             };
         };
     };

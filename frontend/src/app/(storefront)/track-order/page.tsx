@@ -183,7 +183,7 @@ function TrackOrderForm() {
               </span>
             </div>
 
-            <Timeline status={order.status} />
+            <Timeline status={order.status} cancelReason={order.cancel_reason} />
 
             <dl className="mt-8 space-y-3 border-t border-line pt-6 text-sm">
               <Row label="Mã đơn" value={order.order_code} mono />
@@ -239,11 +239,12 @@ function TrackOrderForm() {
   );
 }
 
-function Timeline({ status }: { status: string }) {
+function Timeline({ status, cancelReason }: { status: string; cancelReason?: string | null }) {
   if (status === "cancelled") {
     return (
       <div className="mt-6 rounded-sm border border-danger/20 bg-danger/5 p-4">
         <p className="text-sm font-medium text-danger">Đơn hàng đã bị huỷ</p>
+        {cancelReason && <p className="mt-1 text-sm text-ink">{cancelReason}</p>}
         <p className="mt-1 text-xs text-ink-muted">
           Nếu bạn đã thanh toán, vui lòng liên hệ hotline/zalo để được hỗ trợ hoàn tiền.
         </p>

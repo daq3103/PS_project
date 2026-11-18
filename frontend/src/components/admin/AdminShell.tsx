@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, type UserDto } from "@/lib/api-client";
 import { BRAND } from "@/lib/brand";
+import { useVisiblePolling } from "@/lib/use-visible-polling";
 import { AdminUserContext } from "./AdminUserContext";
 import { ADMIN_GROUPS, STAFF_PERMISSION_LABELS, activeAdminHref, adminGroups } from "@/lib/admin-navigation";
 
@@ -19,6 +20,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingOrders, setPendingOrders] = useState(0);
 
   useEffect(() => {
     setLoading(true);
@@ -50,6 +52,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   const groups = adminGroups(user?.role, user?.staff_permissions);
+  const canViewOrders = groups.some(group => group.links.some(link => link.href === "/admin/orders"));
+  useVisiblePolling(user?.id ?? "", canViewOrders, 15000, async isCurrent => {
+    const result = await api.adminPendingOrderCount();
+    if (isCurrent()) setPendingOrders(result.pending_orders);
+  });
   const activeHref = activeAdminHref(pathname, ADMIN_GROUPS);
   const canViewPage = groups.some(group => group.links.some(link => link.href === activeHref));
   if (!loading && user && !groups.length) {
@@ -60,7 +67,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <ul className="space-y-1 px-1 pb-2">{group.links.map(item => {
       const active = activeHref === item.href;
       return <li key={item.href}><Link href={item.href} onClick={() => setMobileOpen(false)} aria-current={active ? "page" : undefined}
-        className={`block min-h-10 rounded-lg px-3 py-2.5 text-sm transition focus-visible:outline-2 focus-visible:outline-forest ${active ? "bg-forest font-semibold text-white" : "text-ink-muted hover:bg-forest/10 hover:text-forest"}`}>{item.label}</Link></li>;
+        className={`block min-h-10 rounded-lg px-3 py-2.5 text-sm transition focus-visible:outline-2 focus-visible:outline-forest ${active ? "bg-forest font-semibold text-white" : "text-ink-muted hover:bg-forest/10 hover:text-forest"}`}>
+        {item.label}
+        {item.href === "/admin/orders" && pendingOrders > 0 && (
+          <span className="ml-2 rounded-full bg-honey px-2 py-0.5 text-xs font-semibold text-ink"
+            aria-label={`${pendingOrders} đơn đang chờ`}>{pendingOrders}</span>
+        )}
+      </Link></li>;
     })}</ul>
   </details>);
 

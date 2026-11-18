@@ -22,7 +22,26 @@ const STATUS_LABELS: Record<string, string> = {
   shipped: "Đang giao",
   delivered: "Đã giao",
   cancelled: "Huỷ",
+  returned: "Hoàn hàng",
 };
+
+function canConfirmOrder(order: OrderOut) {
+  return order.payment_method === "cod" || ["paid", "overpaid"].includes(order.payment_status);
+}
+
+const WAITING_FOR_TRANSFER = "Đơn chuyển khoản chưa nhận đủ tiền. Hệ thống sẽ tự xác nhận khi nhận đủ.";
+
+function ReservationWarning({ order }: { order: OrderOut }) {
+  if (order.status !== "pending" || order.payment_method !== "cod" || !order.reservation_expires_at) return null;
+  const remaining = new Date(order.reservation_expires_at).getTime() - Date.now();
+  if (remaining > 4 * 60 * 60 * 1000 || !Number.isFinite(remaining)) return null;
+  const minutes = Math.ceil(remaining / 60000);
+  const hours = Math.floor(minutes / 60);
+  const duration = hours > 0 ? `${hours} giờ ${minutes % 60} phút` : `${minutes} phút`;
+  return <p className="mt-1 rounded bg-honey/15 px-2 py-1 text-xs font-semibold text-ink">
+    {remaining <= 0 ? "Đã hết hạn xác nhận" : `Còn ${duration} để xác nhận`}
+  </p>;
+}
 
 function ShipmentForm({
   order,
@@ -290,12 +309,12 @@ function OrderDetailDrawer({
           </div>
 
           <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-            {order.status === "pending" && (
+            {order.status === "pending" && (canConfirmOrder(order) ? (
               <ActionBtn
                 label="Xác nhận"
                 onClick={() => void act("Xác nhận", () => api.adminConfirmOrder(order.id))}
               />
-            )}
+            ) : <p className="text-xs text-ink-muted">{WAITING_FOR_TRANSFER}</p>)}
             {order.status === "confirmed" && (
               <ActionBtn
                 label="Đóng gói"
@@ -465,7 +484,7 @@ export default function AdminOrdersPage() {
       key: "status",
       header: "Trạng thái",
       width: "w-32",
-      cell: (o) => <StatusBadge status={o.status} />,
+      cell: (o) => <><StatusBadge status={o.status} /><ReservationWarning order={o} /></>,
     },
     {
       key: "payment",
@@ -490,12 +509,12 @@ export default function AdminOrdersPage() {
       width: "w-48",
       cell: (o) => (
         <div className="flex flex-wrap gap-1">
-          {o.status === "pending" && (
+          {o.status === "pending" && (canConfirmOrder(o) ? (
             <MiniBtn
               label="Xác nhận"
               onClick={() => void rowAction("xác nhận", o.id, () => api.adminConfirmOrder(o.id))}
             />
-          )}
+          ) : <p className="text-xs text-ink-muted">{WAITING_FOR_TRANSFER}</p>)}
           {o.status === "confirmed" && (
             <MiniBtn
               label="Đóng gói"
@@ -563,7 +582,7 @@ export default function AdminOrdersPage() {
             className="rounded-sm border border-line bg-paper px-2 py-1.5"
           >
             <option value="">Tất cả</option>
-            {Object.entries(STATUS_LABELS).map(([v, l]) => (
+            {Object.entries(STATUS_LABELS).filter(([value]) => value !== "returned").map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
               </option>

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     gmail_app_password: SecretStr = SecretStr("")
     resend_api_key: str = ""
     resend_from: str = ""
+    telegram_bot_token: SecretStr = SecretStr("")
+    telegram_chat_id: str = ""
+    shop_notify_email: str = ""
     payment_provider: str = "payos"
     rescue_donations_enabled: bool = False
     rescue_automation_paused: bool = False

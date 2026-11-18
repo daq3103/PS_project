@@ -98,16 +98,10 @@ async def checkout_endpoint(
         body=body,
     )
 
-    async def _enqueue_after_commit() -> None:
-        for job in jobs:
-            if job.startswith("create_vietqr_payment:"):
-                oid = job.split(":", 1)[1]
-                await job_enqueue.enqueue_create_vietqr_payment(UUID(oid))
-            elif job.startswith("send_order_confirmation_email:"):
-                oid = job.split(":", 1)[1]
-                await job_enqueue.enqueue_send_order_confirmation_email(UUID(oid))
+    await session.commit()
 
-    background_tasks.add_task(_enqueue_after_commit)
+    if jobs:
+        background_tasks.add_task(job_enqueue.wake_commerce_worker)
     from app.modules.order.tracking import tracking_token
     order_out.tracking_token = tracking_token(order_out.id)
     return order_out
@@ -174,6 +168,7 @@ async def track_order(
         total_amount=order.total_amount,
         customer_name=order.customer_name,
         customer_phone_masked=mask_phone(order.customer_phone),
+        cancel_reason=order.cancel_reason if order.status == "cancelled" else None,
         shipping_address=mask_address(order.shipping_address),
         created_at=order.created_at,
         items=[OrderItemOut.model_validate(i) for i in items],
@@ -215,6 +210,7 @@ async def lookup_order(body: LookupIn, request: Request, session: AsyncSession =
     items = (await session.scalars(select(OrderItem).where(OrderItem.order_id == order.id))).all()
     return OrderTrackOut(order_code=order.order_code, status=order.status, payment_status=order.payment_status,
         total_amount=order.total_amount, customer_name=order.customer_name,
+        cancel_reason=order.cancel_reason if order.status == "cancelled" else None,
         customer_phone_masked=mask_phone(order.customer_phone), shipping_address=mask_address(order.shipping_address),
         created_at=order.created_at, items=[OrderItemOut.model_validate(i) for i in items])
 
@@ -265,7 +261,7 @@ async def confirm_order(
     if order.payment_method != "cod" and order.payment_status not in ("paid", "overpaid"):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
-            detail="Đơn VietQR cần thanh toán trước khi xác nhận",
+            detail="Đơn chuyển khoản chưa nhận đủ tiền. Hệ thống sẽ tự xác nhận khi nhận đủ.",
         )
 
     await transition_order(

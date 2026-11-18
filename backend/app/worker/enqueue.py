@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from uuid import UUID
 
 from arq import create_pool
@@ -20,6 +21,13 @@ async def enqueue_after_commit(job_name: str, *args, **kwargs) -> None:
         await redis.enqueue_job(job_name, *args, **kwargs)
     finally:
         await redis.aclose()
+
+
+async def wake_commerce_worker() -> None:
+    try:
+        await enqueue_after_commit("dispatch_commerce_jobs")
+    except Exception:
+        logging.getLogger(__name__).warning("Commerce worker wake-up failed; cron will retry")
 
 
 async def enqueue_send_order_confirmation_email(order_id: UUID) -> None:

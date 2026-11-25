@@ -149,6 +149,7 @@ async def list_products(
     max_price: int | None = Query(default=None, ge=0),
     life_stage: str | None = Query(default=None, max_length=30),
     in_stock: bool = False,
+    is_combo: bool | None = None,
     sort: str = Query(default="newest", pattern="^(newest|price_asc|price_desc|bestseller)$"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
@@ -169,11 +170,12 @@ async def list_products(
         max_price=max_price,
         life_stage=life_stage,
         in_stock=in_stock,
+        is_combo=is_combo,
         sort=sort,
         limit=limit,
         offset=offset,
     )
-    return [ProductOut.model_validate(p) for p in products]
+    return [service.to_product_out(p) for p in products]
 
 
 @router.get("/products/by-slug/{slug}", response_model=ProductOut)
@@ -183,7 +185,7 @@ async def get_product_by_slug(
 ) -> ProductOut:
     product = await service.get_product_by_slug(session, slug)
     await require_public_product(session, product)
-    return ProductOut.model_validate(product)
+    return service.to_product_out(product)
 
 
 @router.get("/products/{product_id}", response_model=ProductOut)
@@ -193,7 +195,7 @@ async def get_product(
 ) -> ProductOut:
     product = await service.get_product(session, product_id)
     await require_public_product(session, product)
-    return ProductOut.model_validate(product)
+    return service.to_product_out(product)
 
 
 @router.get("/products/{slug}/reviews", response_model=ProductReviewsOut)
@@ -228,7 +230,7 @@ async def create_product(
     product = await service.create_product(session, body)
     # Public cache hooks run after this commit.
     await session.commit()
-    return ProductOut.model_validate(product)
+    return service.to_product_out(product)
 
 
 @router.patch("/products/{product_id}", response_model=ProductOut)
@@ -240,7 +242,7 @@ async def update_product(
 ) -> ProductOut:
     product = await service.update_product(session, product_id, body)
     await session.commit()
-    return ProductOut.model_validate(product)
+    return service.to_product_out(product)
 
 
 @router.get("/products/{product_id}/images", response_model=list[ProductImageOut])

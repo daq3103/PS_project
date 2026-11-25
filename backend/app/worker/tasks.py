@@ -17,22 +17,27 @@ from app.core.database import AsyncSessionLocal
 from app.models.commerce import Order
 from app.models.fulfillment import Fulfillment, Payment
 from app.modules.analytics.service import cleanup_analytics
-from app.modules.inventory.fefo_service import SELLABLE_LOT_SQL, release_reservations, shelf_params
+from app.modules.inventory.fefo_service import (
+    COMBO_CACHE_EXPR_SQL,
+    SELLABLE_LOT_SQL,
+    release_reservations,
+    shelf_params,
+)
 from app.modules.order.state import transition_order
 from app.modules.payment.mock_vietqr import MockVietQRProvider
 from app.modules.promotion import service as promo_service
 from app.modules.rescue.maintenance import cleanup_rescue_files, maintain_rescue
 from app.modules.shipping.mock_ghn import MockGHNProvider
 from app.worker.commerce_outbox import dispatch_commerce_jobs, record_job
-from app.worker.order_notifications import (
-    queue_cod_expiry_warnings,
-    reservation_expiry_reason,
-    send_order_confirmation_email,
-)
 from app.worker.community_tasks import (
     cleanup_community_data,
     dispatch_community_outbox,
     maintain_community_posts,
+)
+from app.worker.order_notifications import (
+    queue_cod_expiry_warnings,
+    reservation_expiry_reason,
+    send_order_confirmation_email,
 )
 
 logger = logging.getLogger(__name__)
@@ -269,7 +274,10 @@ async def reconcile_cached_available_qty(ctx: dict) -> dict:
         await session.execute(
             text("""
                 WITH locked AS (
-                    SELECT id FROM product_variants ORDER BY id FOR NO KEY UPDATE SKIP LOCKED
+                    SELECT pv.id FROM product_variants pv
+                    JOIN products p ON p.id = pv.product_id
+                    WHERE p.is_combo = FALSE
+                    ORDER BY pv.id FOR NO KEY UPDATE OF pv SKIP LOCKED
                 )
                 UPDATE product_variants pv
                 SET cached_available_qty = COALESCE((
@@ -281,6 +289,20 @@ async def reconcile_cached_available_qty(ctx: dict) -> dict:
                 updated_at = NOW()
                 FROM locked WHERE pv.id = locked.id
             """), shelf_params()
+        )
+        await session.execute(
+            text(f"""
+                WITH locked_combos AS (
+                    SELECT pv.id FROM product_variants pv
+                    JOIN products p ON p.id = pv.product_id
+                    WHERE p.is_combo = TRUE
+                    ORDER BY pv.id FOR NO KEY UPDATE OF pv SKIP LOCKED
+                )
+                UPDATE product_variants pv
+                SET cached_available_qty = {COMBO_CACHE_EXPR_SQL},
+                    updated_at = NOW()
+                FROM locked_combos WHERE pv.id = locked_combos.id
+            """)
         )
         await session.commit()
     logger.info("reconcile_cached_available_qty completed (stub/full refresh)")

@@ -75,7 +75,7 @@ export function actionFeedback(path: string, method: string, requestBody?: BodyI
     if (!p.includes("/admin/")) return success(method === "DELETE" ? "Đã gỡ thông tin theo yêu cầu." : "Đã ghi nhận thông tin. Theo dõi kết quả xử lý trong tài khoản.");
     return success("Đã lưu thay đổi trong quản lý trạm cứu hộ.");
   }
-  const resources: Array<[RegExp,string]> = [[/\/categories(?:\/|$)/,"danh mục"],[/\/variants(?:\/|$)/,"biến thể sản phẩm"],[/\/products(?:\/|$)/,"sản phẩm"],[/\/promotions(?:\/|$)/,"khuyến mãi"],[/\/lots(?:\/|$)/,"lô hàng"],[/\/shop-expenses(?:\/|$)/,"khoản chi"],[/\/shop\/navigation$/,"menu Shop"]];
+  const resources: Array<[RegExp,string]> = [[/\/combos(?:\/|$)/,"combo"],[/\/categories(?:\/|$)/,"danh mục"],[/\/variants(?:\/|$)/,"biến thể sản phẩm"],[/\/products(?:\/|$)/,"sản phẩm"],[/\/promotions(?:\/|$)/,"khuyến mãi"],[/\/lots(?:\/|$)/,"lô hàng"],[/\/shop-expenses(?:\/|$)/,"khoản chi"],[/\/shop\/navigation$/,"menu Shop"]];
   for (const [pattern,label] of resources) if (pattern.test(p)) return success(method === "DELETE" ? `Đã xóa ${label}.` : method === "POST" ? `Đã tạo ${label}.` : `Đã lưu ${label}.`);
   return success(method === "DELETE" ? "Đã xóa thông tin." : method === "POST" ? "Đã ghi nhận yêu cầu." : "Đã lưu thay đổi.");
 }

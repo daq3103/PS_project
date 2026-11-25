@@ -141,6 +141,8 @@ class ProductCreate(BaseModel):
     pet_type: PetType
     life_stage: LifeStage | None = None
     has_expiry: bool = False
+    requires_print_text: bool = False
+    print_text_max_length: int = Field(default=30, ge=1, le=100)
     short_description: str | None = None
     description: str | None = None
     attributes: dict = Field(default_factory=dict)
@@ -158,6 +160,8 @@ class ProductUpdate(BaseModel):
     pet_type: PetType | None = None
     life_stage: LifeStage | None = None
     has_expiry: bool | None = None
+    requires_print_text: bool | None = None
+    print_text_max_length: int | None = Field(default=None, ge=1, le=100)
     short_description: str | None = None
     description: str | None = None
     attributes: dict | None = None
@@ -187,6 +191,17 @@ class ProductImageUpdateIn(BaseModel):
     sort_order: int = 0
 
 
+class ComboComponentPublicOut(BaseModel):
+    component_id: UUID
+    product_name: str
+    product_slug: str
+    variant_title: str
+    qty: int
+    image: str | None = None
+    requires_print_text: bool = False
+    print_text_max_length: int = 30
+
+
 class ProductOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -198,6 +213,9 @@ class ProductOut(BaseModel):
     pet_type: str
     life_stage: str | None
     has_expiry: bool
+    is_combo: bool = False
+    requires_print_text: bool = False
+    print_text_max_length: int = 30
     short_description: str | None
     description: str | None
     video_url: str | None = None
@@ -212,6 +230,7 @@ class ProductOut(BaseModel):
     updated_at: datetime
     variants: list[VariantOut] = Field(default_factory=list)
     images: list[ProductImageOut] = Field(default_factory=list)
+    combo_components: list[ComboComponentPublicOut] = Field(default_factory=list)
 
 
 class StockVariantOut(BaseModel):

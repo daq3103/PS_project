@@ -47,6 +47,8 @@ async def add_cart_item(
         guest_token=guest,
         variant_id=body.variant_id,
         qty=body.qty,
+        print_text=body.print_text,
+        combo_print_texts=body.combo_print_texts,
     )
     if minted:
         set_guest_cookie(response, minted)

@@ -172,7 +172,35 @@ export default function CartPage() {
               </Link>
               <div>
                 <Link href={`/p/${item.product_slug}`} className="font-medium text-ink hover:text-forest">{item.product_name}</Link>
-                <p className="text-sm text-ink/70">{item.title}</p>
+                {!item.is_combo && <p className="text-sm text-ink/70">{item.title}</p>}
+                {item.print_text && (
+                  <p className="mt-0.5 text-sm text-forest">
+                    Nội dung in: <span className="font-medium text-ink">{item.print_text}</span>
+                  </p>
+                )}
+                {item.is_combo && item.combo_components && item.combo_components.length > 0 && (
+                  <ul className="mt-1 space-y-0.5 text-xs text-ink-muted">
+                    {item.combo_components.map((comp) => {
+                      const cText = comp.print_text ?? item.combo_print_texts?.[comp.component_id];
+                      return (
+                        <li key={comp.component_id}>
+                          <span>
+                            • {comp.product_name}
+                            {comp.variant_title && comp.variant_title !== "Mặc định" && comp.variant_title !== "Combo"
+                              ? ` (${comp.variant_title})`
+                              : ""}{" "}
+                            × {comp.qty}
+                          </span>
+                          {cText ? (
+                            <span className="ml-1.5 font-medium text-forest">
+                              · Nội dung in: <span className="text-ink">{cText}</span>
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
                 <p className="text-sm text-ink/70">{item.unit_price != null ? formatVnd(item.unit_price) : "—"}</p>
                 {!item.is_available && <p className="mt-1 text-sm text-honey">{item.unavailable_label}</p>}
               </div>

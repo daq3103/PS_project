@@ -63,6 +63,18 @@ export type ProductImageOut = {
   created_at: string;
 };
 
+export type ComboComponentDto = {
+  component_id: string;
+  product_name: string;
+  product_slug: string;
+  variant_title: string;
+  qty: number;
+  image?: string | null;
+  requires_print_text: boolean;
+  print_text_max_length: number;
+  print_text?: string | null;
+};
+
 export type ProductDto = {
   seo_title?: string | null;
   seo_description?: string | null;
@@ -78,8 +90,12 @@ export type ProductDto = {
   video_url?: string | null;
   status: string;
   has_expiry: boolean;
+  is_combo?: boolean;
+  requires_print_text?: boolean;
+  print_text_max_length?: number;
   variants: VariantDto[];
   images?: ProductImageOut[];
+  combo_components?: ComboComponentDto[];
 };
 
 export type CategoryDto = {
@@ -108,6 +124,10 @@ export type CartItemDto = {
   cached_available_qty: number | null;
   is_available: boolean;
   unavailable_label: string | null;
+  is_combo?: boolean;
+  print_text?: string | null;
+  combo_print_texts?: Record<string, string> | null;
+  combo_components?: ComboComponentDto[];
 };
 
 export type CartDto = {
@@ -500,10 +520,35 @@ export const api = {
     }),
 
   getCart: () => apiFetch<CartDto>("/api/v1/cart", { cache: "no-store" }),
-  addToCart: (variant_id: string, qty = 1) =>
+  addToCart: (
+    variant_id: string,
+    qty = 1,
+    extra?: { print_text?: string | null; combo_print_texts?: Record<string, string> | null },
+  ) =>
     apiFetch<CartDto>("/api/v1/cart/items", {
       method: "POST",
-      body: JSON.stringify({ variant_id, qty }),
+      body: JSON.stringify({
+        variant_id,
+        qty,
+        ...(extra?.print_text != null ? { print_text: extra.print_text } : {}),
+        ...(extra?.combo_print_texts ? { combo_print_texts: extra.combo_print_texts } : {}),
+      }),
+    }),
+  adminListCombos: () =>
+    apiFetch<ComboAdminDto[]>("/api/v1/admin/combos", { cache: "no-store" }),
+  adminGetCombo: (id: string) =>
+    apiFetch<ComboAdminDto>(`/api/v1/admin/combos/${id}`, { cache: "no-store" }),
+  adminCreateCombo: (body: ComboCreateInput) =>
+    apiFetch<ComboAdminDto>("/api/v1/admin/combos", {
+      method: "POST",
+      body: JSON.stringify(body),
+      cache: "no-store",
+    }),
+  adminUpdateCombo: (id: string, body: ComboUpdateInput) =>
+    apiFetch<ComboAdminDto>(`/api/v1/admin/combos/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+      cache: "no-store",
     }),
   updateCartItem: (itemId: string, qty: number) =>
     apiFetch<CartDto>(`/api/v1/cart/items/${itemId}`, {
@@ -956,6 +1001,20 @@ export type ShippingAddressInput = {
   street?: string;
 };
 
+export type OrderItemDto = {
+  id: string;
+  variant_id: string;
+  parent_item_id?: string | null;
+  print_text?: string | null;
+  product_name_snapshot: string;
+  variant_title_snapshot: string;
+  sku_snapshot: string;
+  qty: number;
+  unit_price: number;
+  line_total: number;
+  discount_amount?: number;
+};
+
 export type CheckoutRequest = {
   quote_id?: string;
   idempotency_key: string;
@@ -965,7 +1024,12 @@ export type CheckoutRequest = {
   shipping_address: ShippingAddressInput;
   payment_method: "cod" | "vietqr";
   customer_note?: string;
-  items?: Array<{variant_id: string; qty: number}>;
+  items?: Array<{
+    variant_id: string;
+    qty: number;
+    print_text?: string | null;
+    combo_print_texts?: Record<string, string> | null;
+  }>;
   promo_code?: string;
 };
 
@@ -980,6 +1044,7 @@ export type CheckoutResponse = {
   total_amount: number;
   qr_code_url?: string | null;
   reservation_expires_at?: string | null;
+  items?: OrderItemDto[];
 };
 
 export type CheckoutQuote = {quote_id: string; expires_at: string; subtotal_amount: number; discount_amount: number; shipping_fee: number; shipping_discount: number; total_amount: number; free_shipping_source?: "region" | "promo"; free_shipping_remaining?: number};
@@ -998,6 +1063,9 @@ export type TrackedOrderOut = {
   total_amount: number;
   created_at: string;
   items: Array<{
+    id?: string;
+    parent_item_id?: string | null;
+    print_text?: string | null;
     product_name_snapshot: string;
     variant_title_snapshot: string;
     qty: number;
@@ -1014,6 +1082,7 @@ export type OrderOut = {
   customer_name: string;
   customer_phone: string;
   customer_email?: string | null;
+  customer_note?: string | null;
   shipping_address?: ShippingAddressInput & {
     street_address?: string;
     ward_name?: string;
@@ -1031,6 +1100,7 @@ export type OrderOut = {
   label_print_url?: string | null;
   package_count?: number | null;
   total_weight_grams?: number | null;
+  items?: OrderItemDto[];
 };
 
 export type OrderStatusHistoryOut = {
@@ -1054,16 +1124,7 @@ export type OrderFulfillmentOut = {
 };
 
 export type OrderDetailOut = OrderOut & {
-  items: Array<{
-    id: string;
-    variant_id: string;
-    product_name_snapshot: string;
-    variant_title_snapshot: string;
-    sku_snapshot: string;
-    qty: number;
-    unit_price: number;
-    line_total: number;
-  }>;
+  items: OrderItemDto[];
   status_history: OrderStatusHistoryOut[];
   fulfillment: OrderFulfillmentOut | null;
 };
@@ -1399,6 +1460,8 @@ export type ProductCreateIn = {
   pet_type: "dog" | "cat" | "both";
   life_stage?: "baby" | "adult" | "senior" | "all" | null;
   has_expiry?: boolean;
+  requires_print_text?: boolean;
+  print_text_max_length?: number;
   short_description?: string | null;
   description?: string | null;
   status?: "draft" | "active" | "hidden";
@@ -1406,3 +1469,58 @@ export type ProductCreateIn = {
 };
 
 export type ProductUpdateIn = Partial<Omit<ProductCreateIn, "variants">>;
+
+export type ComboComponentInput = {
+  component_variant_id: string;
+  qty: number;
+  sort_order?: number;
+};
+
+export type ComboAdminComponentDto = {
+  component_id: string;
+  component_variant_id: string;
+  product_id: string;
+  product_name: string;
+  product_slug: string;
+  variant_title: string;
+  sku: string;
+  qty: number;
+  sort_order: number;
+  unit_price: number;
+  weight_grams: number;
+  available_qty: number;
+  requires_print_text: boolean;
+  print_text_max_length: number;
+  image: string | null;
+};
+
+export type ComboAdminDto = {
+  id: string;
+  variant_id: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  pet_type: string;
+  status: string;
+  price: number;
+  compare_at_price: number | null;
+  retail_sum: number;
+  available_qty: number;
+  images: ProductImageOut[];
+  components: ComboAdminComponentDto[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type ComboCreateInput = {
+  name: string;
+  slug?: string | null;
+  description?: string | null;
+  pet_type?: "dog" | "cat" | "both";
+  status?: "draft" | "active" | "hidden";
+  price: number;
+  compare_at_price?: number | null;
+  components: ComboComponentInput[];
+};
+
+export type ComboUpdateInput = Partial<ComboCreateInput>;

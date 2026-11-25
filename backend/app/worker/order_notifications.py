@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
-from app.models.commerce import Order
+from app.models.commerce import Order, OrderItem
 from app.models.operations import CommerceJob
 from app.modules.customer.password_reset import _deliver_email, order_email_provider
 from app.modules.order.tracking import tracking_token
@@ -79,8 +79,23 @@ async def send_order_status_email(
 async def _send_customer_email(
     order_id: str, title: str, delivery_key: str, note: str | None = None
 ) -> dict:
+    print_lines: list[str] = []
     async with AsyncSessionLocal() as session:
         order = await session.get(Order, UUID(order_id))
+        if order and hasattr(session, "scalars"):
+            oi_rows = (
+                await session.scalars(
+                    select(OrderItem).where(
+                        OrderItem.order_id == order.id,
+                        OrderItem.print_text.is_not(None),
+                    )
+                )
+            ).all()
+            print_lines = [
+                f"{oi.product_name_snapshot}: Nội dung in: {oi.print_text}"
+                for oi in oi_rows
+                if oi.print_text
+            ]
     if not order or not order.customer_email:
         logger.info("Order email skipped: no recipient")
         return {"status": "not_requested"}
@@ -93,6 +108,9 @@ async def _send_customer_email(
     if note:
         body += f" Lý do hủy: {note}"
     payload = {"subject": subject, "text": body, "html": f"<p>{escape(body)}</p>"}
+    if print_lines:
+        payload["text"] += "\n" + "\n".join(print_lines)
+        payload["html"] += "<p>" + "<br>".join(map(escape, print_lines)) + "</p>"
     base = get_settings().app_public_url.strip().rstrip("/")
     if base:
         url = f"{base}/track-order#token={tracking_token(order.id)}"
@@ -113,8 +131,23 @@ async def notify_shop_order(ctx: dict, order_id: str, event: str, channel: str) 
         logger.info("Shop notification skipped: Telegram is not configured")
         return {"status": "not_configured"}
 
+    print_lines: list[str] = []
     async with AsyncSessionLocal() as session:
         order = await session.get(Order, UUID(order_id))
+        if order and event == "new" and hasattr(session, "scalars"):
+            oi_rows = (
+                await session.scalars(
+                    select(OrderItem).where(
+                        OrderItem.order_id == order.id,
+                        OrderItem.print_text.is_not(None),
+                    )
+                )
+            ).all()
+            print_lines = [
+                f"Nội dung in ({oi.product_name_snapshot}): {oi.print_text}"
+                for oi in oi_rows
+                if oi.print_text
+            ]
     if not order:
         return {"status": "not_requested"}
 
@@ -135,6 +168,8 @@ async def notify_shop_order(ctx: dict, order_id: str, event: str, channel: str) 
     method = "COD" if order.payment_method == "cod" else "Chuyển khoản"
     total = f"{order.total_amount:,}".replace(",", ".")
     body = f"{title}\n{method} · {total} đ\n{order.customer_name} · {order.customer_phone}\n{timing}"
+    if print_lines:
+        body += "\n" + "\n".join(print_lines)
     if channel == "email":
         payload = {"subject": title, "text": body, "html": "<p>" + "<br>".join(map(escape, body.splitlines())) + "</p>"}
         await _send_mail(recipient, payload, provider, f"shop-order-{event}-{order_id}")

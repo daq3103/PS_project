@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, type OrderOut } from "@/lib/api-client";
 import { formatVnd } from "@/lib/format";
+import { CustomerOrderItemsSummary } from "@/components/OrderPrintSummary";
 
 const STATUS: Record<string, string> = {
   pending: "Chờ xác nhận",
@@ -102,6 +103,7 @@ export default function AccountOrdersPage() {
               {o.status === "pending" && o.payment_method !== "cod" && <button disabled={busy} onClick={() => void pay(o.id)} className="text-forest hover:underline">Tiếp tục thanh toán</button>}
               {["pending", "confirmed", "packed"].includes(o.status) && <button disabled={busy} onClick={() => {setCancelling(o.id); setReason("");}} className="text-danger hover:underline">Yêu cầu hủy đơn</button>}
             </div>
+            <CustomerOrderItemsSummary items={o.items} />
             {cancelling === o.id && <div className="mt-3 space-y-3 rounded-xl border border-line p-4"><p>{o.payment_status === "paid" ? "Đơn đã thanh toán sẽ được chuyển sang kiểm tra hoàn tiền sau khi hủy." : "Đơn chưa thanh toán; hủy đơn sẽ dừng xử lý và giải phóng hàng đã giữ."}</p><label className="block">Lý do hủy<input value={reason} maxLength={1000} onChange={e => setReason(e.target.value)} className="mt-1 block w-full rounded-lg border border-line p-2" /></label><div className="flex gap-4"><button disabled={busy} onClick={() => void cancel(o.id)} className="rounded-full bg-danger px-4 py-2 text-white">Xác nhận hủy đơn</button><button onClick={() => setCancelling("")}>Giữ đơn hàng</button></div></div>}
           </li>
         ))}

@@ -3,7 +3,19 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FormEvent, Suspense, useEffect, useId, useRef, useState } from "react";
-import { api, type CheckoutResponse, type CheckoutQuote } from "@/lib/api-client";
+import {
+  api,
+  type CartItemDto,
+  type CheckoutQuote,
+  type CheckoutResponse,
+  type ComboComponentDto,
+} from "@/lib/api-client";
+import {
+  groupOrderItems,
+  readBuyNowPrintData,
+  sanitizeClientPrintText,
+  saveBuyNowPrintData,
+} from "@/lib/buy-now-print";
 import { CheckoutRegion, useCheckoutRegion } from "@/components/CheckoutRegion";
 import { formatVnd } from "@/lib/format";
 import { deliveryAddressError } from "@/lib/address";
@@ -35,21 +47,53 @@ function CheckoutForm({query}: {query: string}) {
   const qty = Number(params.get("qty"));
   const productSlug = params.get("product") ?? "";
   const direct = variantId !== null;
+  const initialPrint = readBuyNowPrintData(variantId);
+  const [directPrintText, setDirectPrintText] = useState(initialPrint.print_text ?? "");
+  const [directComboPrintTexts, setDirectComboPrintTexts] = useState<Record<string, string>>(
+    initialPrint.combo_print_texts ?? {},
+  );
+  const [directPrintError, setDirectPrintError] = useState("");
   const storageKey = direct ? `pethome_pending_checkout:buy-${variantId}-${qty}` : "pethome_pending_checkout";
-  const [selection, setSelection] = useState<{name: string; title: string; price: number} | null>(null);
+  const [selection, setSelection] = useState<{
+    name: string;
+    title: string;
+    price: number;
+    isCombo: boolean;
+    requiresPrintText: boolean;
+    printTextMaxLength: number;
+    comboComponents: ComboComponentDto[];
+  } | null>(null);
   const [selectionError, setSelectionError] = useState("");
+  const [cartSummaryItems, setCartSummaryItems] = useState<CartItemDto[]>([]);
+
   useEffect(() => {
     if (!direct) return;
     let alive = true;
-    if (!variantId || !productSlug || !Number.isInteger(qty) || qty < 1 || qty > 99) { setSelectionError("Thông tin mua ngay không hợp lệ. Vui lòng chọn lại sản phẩm."); return; }
+    if (!variantId || !productSlug || !Number.isInteger(qty) || qty < 1 || qty > 99) {
+      setSelectionError("Thông tin mua ngay không hợp lệ. Vui lòng chọn lại sản phẩm.");
+      return;
+    }
     api.getProductBySlug(productSlug).then(product => {
       const variant = product.variants.find(v => v.id === variantId && v.is_active);
-      if (product.status !== "active" || !variant || variant.cached_available_qty < qty) throw new Error("Sản phẩm không còn đủ số lượng. Vui lòng chọn lại.");
-      if (alive) setSelection({name: product.name, title: variant.title, price: variant.price});
+      if (product.status !== "active" || !variant || variant.cached_available_qty < qty) {
+        throw new Error("Sản phẩm không còn đủ số lượng. Vui lòng chọn lại.");
+      }
+      if (alive) {
+        setSelection({
+          name: product.name,
+          title: variant.title,
+          price: variant.price,
+          isCombo: Boolean(product.is_combo),
+          requiresPrintText: Boolean(product.requires_print_text),
+          printTextMaxLength: product.print_text_max_length ?? 30,
+          comboComponents: product.combo_components ?? [],
+        });
+      }
     }).catch(e => { if (alive) setSelectionError(e instanceof Error ? e.message : "Không tải được sản phẩm."); });
     return () => { alive = false; };
   }, [direct, variantId, productSlug, qty]);
-  const [idempotencyKey] = useState(() => newIdempotencyKey(storageKey));
+
+  const [idempotencyKey, setIdempotencyKey] = useState(() => newIdempotencyKey(storageKey));
   const edited = useRef({name: false, phone: false, email: false, address: false});
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -78,7 +122,7 @@ function CheckoutForm({query}: {query: string}) {
       sessionStorage.removeItem(storageKey);
       sessionStorage.setItem("pethome_latest_order_id", order.id);
     }).catch(() => {});
-  }, []);
+  }, [direct, resumeId, storageKey]);
 
   useEffect(() => { api.checkoutMethods().then(r => setOnlineAvailable(r.methods.some(m => m.id === "vietqr" && m.available))).catch(() => {}); }, []);
   const [paymentSyncError, setPaymentSyncError] = useState("");
@@ -104,15 +148,18 @@ function CheckoutForm({query}: {query: string}) {
   useEffect(() => {
     let active = true;
     void (async () => {
-      let user;
+      let me;
       try {
-        const me = await api.me();
+        me = await api.me();
         if (!active) return;
-        if (!me.user) return;
-        user = me.user;
       } catch {
         return;
       }
+      if (!direct && !resumeId) {
+        api.getCart().then(c => { if (active) setCartSummaryItems(c.items); }).catch(() => {});
+      }
+      const user = me.user;
+      if (!user) return;
       if (!edited.current.name) setName(user.full_name || "");
       if (!edited.current.phone) setPhone(user.phone || "");
       if (!edited.current.email) { setEmail(user.email || ""); setQuote(null); }
@@ -131,7 +178,34 @@ function CheckoutForm({query}: {query: string}) {
       }
     })();
     return () => { active = false; };
-  }, [prefillRegion]);
+  }, [prefillRegion, direct, resumeId]);
+
+  function validateDirectPrint(): { ok: true; print_text?: string; combo_print_texts?: Record<string, string> } | { ok: false } {
+    if (!direct || !selection) return { ok: true };
+    if (!selection.isCombo) {
+      if (!selection.requiresPrintText) return { ok: true };
+      const cleaned = sanitizeClientPrintText(directPrintText);
+      if (!cleaned) {
+        setDirectPrintError("Vui lòng nhập nội dung cần in");
+        return { ok: false };
+      }
+      setDirectPrintError("");
+      return { ok: true, print_text: cleaned };
+    }
+    const reqComps = selection.comboComponents.filter(c => c.requires_print_text);
+    if (reqComps.length === 0) return { ok: true };
+    const outMap: Record<string, string> = {};
+    for (const c of reqComps) {
+      const cleaned = sanitizeClientPrintText(directComboPrintTexts[c.component_id] ?? "");
+      if (!cleaned) {
+        setDirectPrintError("Vui lòng nhập nội dung cần in");
+        return { ok: false };
+      }
+      outMap[c.component_id] = cleaned;
+    }
+    setDirectPrintError("");
+    return { ok: true, combo_print_texts: outMap };
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -158,6 +232,11 @@ function CheckoutForm({query}: {query: string}) {
       return;
     }
     if (direct && !selection) { notify(selectionError || "Đang tải sản phẩm. Vui lòng chờ.", "error"); return; }
+    const directPrint = validateDirectPrint();
+    if (!directPrint.ok) {
+      setQuote(null);
+      return;
+    }
     dismissNoticeByKey("checkout-validation");
     setLoading(true);
     setError("");
@@ -172,7 +251,19 @@ function CheckoutForm({query}: {query: string}) {
         shipping_address: { full_address: address.trim(), ...region.shippingFields },
         payment_method: paymentMethod,
         promo_code: promo.trim() || undefined,
-        items: direct && variantId ? [{variant_id: variantId, qty}] : undefined,
+        items:
+          direct && variantId
+            ? [
+                {
+                  variant_id: variantId,
+                  qty,
+                  ...(directPrint.print_text ? { print_text: directPrint.print_text } : {}),
+                  ...(directPrint.combo_print_texts
+                    ? { combo_print_texts: directPrint.combo_print_texts }
+                    : {}),
+                },
+              ]
+            : undefined,
       };
       if (!quote) {
         setQuote(await api.quoteCheckout(body));
@@ -181,10 +272,15 @@ function CheckoutForm({query}: {query: string}) {
       sessionStorage.setItem(storageKey, idempotencyKey);
       const out = await api.checkout({...body, quote_id: quote.quote_id});
       sessionStorage.removeItem(storageKey);
+      if (direct && variantId) saveBuyNowPrintData(variantId, null);
       sessionStorage.setItem("pethome_latest_order_id", out.id);
       setResult(out);
       if (!direct) window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
     } catch (err) {
+      if (err instanceof Error && err.message.includes("không còn hợp lệ")) {
+        sessionStorage.removeItem(storageKey);
+        setIdempotencyKey(newIdempotencyKey("__fresh__"));
+      }
       setError(err instanceof Error ? err.message : "Không đặt được đơn");
       setQuote(null);
     } finally {
@@ -207,6 +303,9 @@ function CheckoutForm({query}: {query: string}) {
       <p role="status" aria-live="polite" className="mt-4 text-center text-sm text-forest">{PAYMENT_STATUS_LABEL[result.payment_status] ?? "Chưa thanh toán"} · Đang chờ ngân hàng xác nhận</p>
       {paymentSyncError && <p role="status" className="mt-3 text-sm text-danger">{paymentSyncError}</p>}
       <p className="mt-4 text-center text-sm text-ink-muted">Mã đơn: <strong className="font-mono text-ink">{result.order_code}</strong></p>
+      {result.items && result.items.length > 0 && (
+        <ConfirmedOrderItemsList items={result.items} />
+      )}
       {result.reservation_expires_at && <p className="mt-2 text-center text-xs text-ink-muted">Thanh toán trước {new Date(result.reservation_expires_at).toLocaleString("vi-VN")}</p>}
       <p className="mt-4 text-center text-xs text-ink-muted">Nếu đã chuyển khoản, vui lòng chờ kết quả cập nhật trước khi thanh toán lại.</p>
     </section>;
@@ -231,6 +330,9 @@ function CheckoutForm({query}: {query: string}) {
         </p>
         <p className="mt-1 text-sm text-ink-muted">Trạng thái đơn: {ORDER_STATUS_LABEL[result.status] ?? result.status}</p>
         <p className="mt-1 text-sm font-medium text-ink">{formatVnd(result.total_amount)}</p>
+        {result.items && result.items.length > 0 && (
+          <ConfirmedOrderItemsList items={result.items} />
+        )}
         <div className="mt-8 flex flex-wrap gap-3 text-sm">
           <Link
             href={result.tracking_token ? `/track-order#token=${encodeURIComponent(result.tracking_token)}` : `/track-order?order_code=${encodeURIComponent(result.order_code)}&phone=${encodeURIComponent(result.customer_phone ?? phone)}`}
@@ -246,6 +348,10 @@ function CheckoutForm({query}: {query: string}) {
     );
   }
 
+  const directReqPrintComps = selection?.isCombo
+    ? selection.comboComponents.filter((c) => c.requires_print_text)
+    : [];
+
   return (
     <div className="mx-auto max-w-lg">
       <h1 className="font-display text-3xl">Thanh toán</h1>
@@ -256,7 +362,143 @@ function CheckoutForm({query}: {query: string}) {
         </Link>
       </p>
 
-      {direct && <section className="mt-5 rounded-2xl border border-line bg-surface p-4" aria-live="polite">{selection ? <><p className="font-medium">{selection.name}</p><p className="text-sm text-ink-muted">{selection.title} · Số lượng: {qty} · {formatVnd(selection.price * qty)}</p></> : <p role={selectionError ? "alert" : "status"}>{selectionError || "Đang tải sản phẩm…"}</p>}</section>}
+      {direct && (
+        <section className="mt-5 rounded-2xl border border-line bg-surface p-4" aria-live="polite">
+          {selection ? (
+            <div className="space-y-1.5">
+              <p className="font-medium">{selection.name}</p>
+              <p className="text-sm text-ink-muted">
+                {!selection.isCombo ? `${selection.title} · ` : ""}Số lượng: {qty} ·{" "}
+                {formatVnd(selection.price * qty)}
+              </p>
+              {selection.isCombo && selection.comboComponents.length > 0 && (
+                <ul className="space-y-0.5 text-xs text-ink-muted">
+                  {selection.comboComponents.map((comp) => {
+                    const cText = directComboPrintTexts[comp.component_id];
+                    return (
+                      <li key={comp.component_id}>
+                        • {comp.product_name} × {comp.qty * qty}
+                        {cText ? (
+                          <span className="ml-1.5 font-medium text-forest">
+                            · Nội dung in: <span className="text-ink">{cText}</span>
+                          </span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {!selection.isCombo && selection.requiresPrintText && (
+                directPrintText.trim() ? (
+                  <p className="text-sm text-forest">
+                    Nội dung in: <span className="font-medium text-ink">{directPrintText}</span>
+                  </p>
+                ) : (
+                  <div className="pt-1">
+                    <label className="block text-sm font-medium text-ink">
+                      Nội dung cần in
+                      <input
+                        type="text"
+                        maxLength={selection.printTextMaxLength}
+                        placeholder="VD: Mướp - 0912xxxxxx"
+                        value={directPrintText}
+                        onChange={(e) => {
+                          setDirectPrintText(e.target.value);
+                          setDirectPrintError("");
+                          setQuote(null);
+                        }}
+                        className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-1.5 text-sm outline-none focus:border-forest"
+                      />
+                    </label>
+                  </div>
+                )
+              )}
+              {selection.isCombo &&
+                directReqPrintComps.some((c) => !(directComboPrintTexts[c.component_id] ?? "").trim()) && (
+                  <div className="space-y-2 pt-1">
+                    {directReqPrintComps.map((c) => (
+                      <label key={c.component_id} className="block text-sm font-medium text-ink">
+                        {directReqPrintComps.length === 1
+                          ? "Nội dung cần in"
+                          : `Nội dung cần in cho ${c.product_name}`}
+                        <input
+                          type="text"
+                          maxLength={c.print_text_max_length}
+                          placeholder="VD: Mướp - 0912xxxxxx"
+                          value={directComboPrintTexts[c.component_id] ?? ""}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDirectComboPrintTexts((prev) => ({ ...prev, [c.component_id]: val }));
+                            setDirectPrintError("");
+                            setQuote(null);
+                          }}
+                          className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-1.5 text-sm outline-none focus:border-forest"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
+              {directPrintError && (
+                <p role="alert" className="text-xs text-danger">
+                  {directPrintError}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p role={selectionError ? "alert" : "status"}>
+              {selectionError || "Đang tải sản phẩm…"}
+            </p>
+          )}
+        </section>
+      )}
+
+      {!direct && cartSummaryItems.length > 0 && (
+        <section className="mt-5 rounded-2xl border border-line bg-surface p-4 text-sm">
+          <h2 className="font-medium text-forest">Tóm tắt đơn hàng</h2>
+          <ul className="mt-2 divide-y divide-line">
+            {cartSummaryItems.map((item) => (
+              <li key={item.id} className="py-2 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-ink">
+                      {item.product_name} × {item.qty}
+                    </p>
+                    {!item.is_combo && item.title && (
+                      <p className="text-xs text-ink-muted">{item.title}</p>
+                    )}
+                    {item.print_text && (
+                      <p className="mt-0.5 text-xs text-forest">
+                        Nội dung in: <span className="font-medium text-ink">{item.print_text}</span>
+                      </p>
+                    )}
+                    {item.is_combo && item.combo_components && item.combo_components.length > 0 && (
+                      <ul className="mt-1 space-y-0.5 text-xs text-ink-muted">
+                        {item.combo_components.map((comp) => {
+                          const cText = comp.print_text ?? item.combo_print_texts?.[comp.component_id];
+                          return (
+                            <li key={comp.component_id}>
+                              • {comp.product_name} × {comp.qty * item.qty}
+                              {cText ? (
+                                <span className="ml-1.5 font-medium text-forest">
+                                  · Nội dung in: <span className="text-ink">{cText}</span>
+                                </span>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-ink">
+                    {item.unit_price != null ? formatVnd(item.unit_price * item.qty) : "—"}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <form noValidate onSubmit={onSubmit} onChange={() => setQuote(null)} className="mt-8 space-y-4">
         <fieldset disabled={loading} className="space-y-4">
         <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
@@ -335,6 +577,46 @@ function CheckoutForm({query}: {query: string}) {
         </fieldset>
       </form>
     </div>
+  );
+}
+
+function ConfirmedOrderItemsList({ items }: { items: NonNullable<CheckoutResponse["items"]> }) {
+  const groups = groupOrderItems(items);
+  if (!groups.length) return null;
+  return (
+    <ul className="mt-4 divide-y divide-line rounded-xl border border-line bg-paper/70 p-3 text-left text-sm">
+      {groups.map(({ item, children }) => (
+        <li key={item.id} className="py-2 first:pt-0 last:pb-0">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="font-medium text-ink">
+                {item.product_name_snapshot} × {item.qty}
+              </p>
+              {item.print_text && (
+                <p className="mt-0.5 text-xs text-forest">
+                  Nội dung in: <span className="font-semibold text-ink">{item.print_text}</span>
+                </p>
+              )}
+              {children.length > 0 && (
+                <ul className="mt-1 space-y-0.5 pl-3 text-xs text-ink-muted">
+                  {children.map((child) => (
+                    <li key={child.id}>
+                      • {child.product_name_snapshot} × {child.qty}
+                      {child.print_text ? (
+                        <span className="ml-1.5 font-medium text-forest">
+                          · Nội dung in: <span className="text-ink">{child.print_text}</span>
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <span className="shrink-0 font-mono text-ink">{formatVnd(item.line_total)}</span>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 

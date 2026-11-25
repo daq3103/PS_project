@@ -14,6 +14,7 @@ import { Drawer } from "@/components/admin/Drawer";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { FilterBar, FilterField } from "@/components/admin/FilterBar";
 import { useConfirm } from "@/components/admin/ConfirmDialog";
+import { AdminOrderPrintSection } from "@/components/OrderPrintSummary";
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Chờ",
@@ -288,6 +289,7 @@ function OrderDetailDrawer({
               ))}
             </ul>
           </div>
+          <AdminOrderPrintSection orderId={order.id} items={order.items} />
 
           <div>
             <h4 className="font-medium">Lịch sử trạng thái</h4>

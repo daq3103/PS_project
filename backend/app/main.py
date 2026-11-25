@@ -19,6 +19,7 @@ from app.modules.analytics.router import admin_router as analytics_admin_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.cart.router import router as cart_router
 from app.modules.catalog.banners import router as home_banner_router
+from app.modules.catalog.combo_router import router as admin_combo_router
 from app.modules.catalog.free_shipping import router as free_shipping_router
 from app.modules.catalog.navigation import router as shop_navigation_router
 from app.modules.catalog.policies import admin_router as admin_policies_router
@@ -73,6 +74,7 @@ app.add_middleware(CommunityMiddleware)
 app.add_middleware(MetricsMiddleware)
 
 app.include_router(catalog_router)
+app.include_router(admin_combo_router)
 app.include_router(free_shipping_router)
 app.include_router(shop_navigation_router)
 app.include_router(home_banner_router)

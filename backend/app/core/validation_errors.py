@@ -11,8 +11,8 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -32,6 +32,9 @@ FIELD_LABELS: dict[str, str] = {
     # catalog
     "name": "Tên", "slug": "Đường dẫn (slug)", "category_id": "Danh mục", "parent_id": "Danh mục cha",
     "brand": "Thương hiệu", "pet_type": "Loại thú cưng", "life_stage": "Độ tuổi", "has_expiry": "Có hạn sử dụng",
+    "requires_print_text": "Cần nhập nội dung in", "print_text_max_length": "Số ký tự tối đa",
+    "print_text": "Nội dung cần in", "combo_print_texts": "Nội dung cần in",
+    "components": "Sản phẩm trong combo", "component_variant_id": "Biến thể thành phần",
     "short_description": "Mô tả ngắn", "description": "Mô tả", "seo_title": "Tiêu đề SEO",
     "seo_description": "Mô tả SEO", "status": "Trạng thái", "variants": "Biến thể", "video_url": "Link video",
     "sort_order": "Thứ tự", "is_active": "Đang bán", "show_in_nav": "Hiện trên menu",

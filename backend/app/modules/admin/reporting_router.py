@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/v1/admin", tags=["sales-reporting"])
 @router.get("/stock-alerts")
 async def stock_alerts(user: User = Depends(require_warehouse_or_owner), db: AsyncSession = Depends(get_db)):
     rows = (await db.execute(select(ProductVariant, Product.name).join(Product, Product.id == ProductVariant.product_id)
-        .where(ProductVariant.is_active.is_(True), ProductVariant.cached_available_qty <= ProductVariant.low_stock_threshold)
+        .where(Product.is_combo.is_(False), ProductVariant.is_active.is_(True), ProductVariant.cached_available_qty <= ProductVariant.low_stock_threshold)
         .order_by(ProductVariant.cached_available_qty, Product.name, ProductVariant.title))).all()
     return [{"id": v.id, "product_name": name, "title": v.title, "sku": v.sku, "quantity": v.cached_available_qty,
              "threshold": v.low_stock_threshold} for v, name in rows]

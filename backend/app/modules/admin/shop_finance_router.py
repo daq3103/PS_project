@@ -72,10 +72,19 @@ async def overview(user: User = Depends(require_warehouse_or_owner), db: AsyncSe
         ), cost AS (
           SELECT oi.order_id, SUM(la.qty * la.unit_cost_snapshot) AS product_cost,
                  COUNT(DISTINCT oi.id) FILTER (WHERE la.id IS NOT NULL) AS priced_items
-          FROM order_items oi LEFT JOIN lot_allocations la ON la.order_item_id = oi.id
+          FROM order_items oi
+          JOIN products p ON p.id = oi.product_id
+          LEFT JOIN lot_allocations la ON la.order_item_id = oi.id
+          WHERE p.is_combo = FALSE
+            AND NOT EXISTS (SELECT 1 FROM order_items child WHERE child.parent_item_id = oi.id)
           GROUP BY oi.order_id
         ), item_count AS (
-          SELECT order_id, COUNT(*) AS item_count FROM order_items GROUP BY order_id
+          SELECT oi.order_id, COUNT(*) AS item_count
+          FROM order_items oi
+          JOIN products p ON p.id = oi.product_id
+          WHERE p.is_combo = FALSE
+            AND NOT EXISTS (SELECT 1 FROM order_items child WHERE child.parent_item_id = oi.id)
+          GROUP BY oi.order_id
         ), carrier AS (
           SELECT order_id, SUM(shipping_fee_charged_by_carrier) AS shipping_cost,
                  COUNT(*) FILTER (WHERE shipping_fee_charged_by_carrier IS NULL) AS missing_fee

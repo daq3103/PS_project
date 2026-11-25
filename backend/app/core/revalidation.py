@@ -22,7 +22,7 @@ _LOCK = "pethome:revalidate:batch"
 def table_tags(table: str) -> set[str]:
     if table == "categories":
         return {"categories", "products"}
-    if table in {"products", "product_variants", "product_images", "reviews"}:
+    if table in {"products", "product_variants", "product_images", "reviews", "combo_components"}:
         return {"products"}
     if table == "home_banner_settings":
         return {"home-banners"}

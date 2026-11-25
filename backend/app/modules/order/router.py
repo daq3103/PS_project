@@ -38,12 +38,12 @@ from app.modules.order import checkout as checkout_service
 from app.modules.order.schemas import (
     CancelOrderRequest,
     CheckoutRequest,
-    OrderItemOut,
     OrderOut,
     OrderPaymentOut,
     OrderTrackOut,
     mask_address,
     mask_phone,
+    sort_order_items_out,
 )
 from app.modules.order.state import transition_order
 from app.modules.promotion import service as promo_service
@@ -182,7 +182,7 @@ async def track_order(
         cancel_reason=order.cancel_reason if order.status == "cancelled" else None,
         shipping_address=order.shipping_address if auth.user and order.user_id == auth.user.id else mask_address(order.shipping_address),
         created_at=order.created_at,
-        items=[OrderItemOut.model_validate(i) for i in items],
+        items=sort_order_items_out(list(items)),
     )
 
 
@@ -225,7 +225,7 @@ async def lookup_order(body: LookupIn, request: Request, session: AsyncSession =
         customer_phone_masked=mask_phone(order.customer_phone),
         cancel_reason=order.cancel_reason if order.status == "cancelled" else None,
         shipping_address=order.shipping_address if auth.user and order.user_id == auth.user.id else mask_address(order.shipping_address),
-        created_at=order.created_at, items=[OrderItemOut.model_validate(i) for i in items])
+        created_at=order.created_at, items=sort_order_items_out(list(items)))
 
 
 @router.get("/orders/{order_id}", response_model=OrderOut)

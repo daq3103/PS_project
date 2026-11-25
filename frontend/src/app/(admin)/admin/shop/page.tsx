@@ -76,6 +76,9 @@ export default function AdminDashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/shop/combos" className="rounded-full border border-forest px-4 py-1.5 text-sm font-medium text-forest hover:bg-forest/8">
+            Combo
+          </Link>
           <Link href="/admin/shop/transactions" className="rounded-full border border-forest px-4 py-1.5 text-sm text-forest hover:bg-forest/8">
             Lịch sử giao dịch
           </Link>
@@ -148,6 +151,21 @@ export default function AdminDashboardPage() {
               tone={data.drift_count > 0 ? "danger" : "forest"}
               href="/admin/reports"
             />
+          </div>
+
+          <div className="mt-6 rounded-xl border border-line bg-surface p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg text-forest">Combo</h2>
+              <p className="text-sm text-ink-muted">
+                Tạo gói combo từ các sản phẩm lẻ với giá ưu đãi và tự động tính tồn kho theo thành phần.
+              </p>
+            </div>
+            <Link
+              href="/admin/shop/combos"
+              className="rounded-full bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-forest-deep"
+            >
+              Quản lý Combo →
+            </Link>
           </div>
 
           <div className="mt-8">

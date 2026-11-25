@@ -16,6 +16,8 @@ from app.models.commerce import Order, OrderItem
 class CheckoutItemIn(BaseModel):
     variant_id: UUID
     qty: int = Field(gt=0, le=99)
+    print_text: str | None = None
+    combo_print_texts: dict[str, str] | None = None
 
 
 class CheckoutRequest(BaseModel):
@@ -63,6 +65,8 @@ class CheckoutRequest(BaseModel):
 class OrderItemOut(BaseModel):
     id: UUID
     variant_id: UUID
+    parent_item_id: UUID | None = None
+    print_text: str | None = None
     product_name_snapshot: str
     variant_title_snapshot: str
     sku_snapshot: str
@@ -72,6 +76,24 @@ class OrderItemOut(BaseModel):
     discount_amount: int = 0
 
     model_config = {"from_attributes": True}
+
+
+def sort_order_items_out(items: list[OrderItem]) -> list[OrderItemOut]:
+    """Order parent items first, with each combo's child items grouped directly beneath it."""
+    validated = [OrderItemOut.model_validate(i) for i in items]
+    children_by_parent: dict[UUID, list[OrderItemOut]] = {}
+    roots: list[OrderItemOut] = []
+    ids = {i.id for i in validated}
+    for item in validated:
+        if item.parent_item_id is not None and item.parent_item_id in ids:
+            children_by_parent.setdefault(item.parent_item_id, []).append(item)
+        else:
+            roots.append(item)
+    ordered: list[OrderItemOut] = []
+    for root in roots:
+        ordered.append(root)
+        ordered.extend(children_by_parent.get(root.id, []))
+    return ordered
 
 
 class OrderPaymentOut(BaseModel):
@@ -107,11 +129,7 @@ class OrderOut(BaseModel):
 
     @classmethod
     def from_order(cls, order: Order, items: list[OrderItem] | None = None) -> OrderOut:
-        item_out = (
-            [OrderItemOut.model_validate(i) for i in items]
-            if items is not None
-            else []
-        )
+        item_out = sort_order_items_out(items) if items is not None else []
         return cls(
             id=order.id,
             order_code=order.order_code,

@@ -13,7 +13,10 @@ from app.models.commerce import Order, Promotion
 from app.models.inventory import InventoryLot
 from app.models.user import User
 from app.modules.admin.archive import visible
-from app.modules.inventory.fefo_service import _refresh_variant_cache
+from app.modules.inventory.fefo_service import (
+    _refresh_variant_cache,
+    refresh_combos_for_component_product,
+)
 
 router = APIRouter(prefix="/api/v1/admin/records", tags=["admin-archive"])
 
@@ -45,6 +48,8 @@ async def remove_record(kind: Literal["categories", "products", "lots", "promoti
     elif kind == "products":
         row.status = "hidden"
         await db.execute(update(ProductVariant).where(ProductVariant.product_id == record_id).values(is_active=False))
+        await db.flush()
+        await refresh_combos_for_component_product(db, record_id)
     elif kind == "promotions":
         row.is_active = False
     elif kind == "lots":

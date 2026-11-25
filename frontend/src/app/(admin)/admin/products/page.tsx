@@ -50,6 +50,7 @@ export default function AdminProductsPage() {
     try {
       const qs = new URLSearchParams();
       qs.set("limit", "200");
+      qs.set("is_combo", "false");
       if (statusFilter) qs.set("status", statusFilter);
       if (categoryFilter) qs.set("category_id", categoryFilter);
       if (q.trim()) qs.set("q", q.trim());
@@ -284,6 +285,8 @@ function CreateProductForm({
   const [price, setPrice] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
   const [weight, setWeight] = useState("");
+  const [requiresPrintText, setRequiresPrintText] = useState(false);
+  const [printTextMaxLength, setPrintTextMaxLength] = useState("30");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [fieldErr, setFieldErr] = useState<Record<string, string>>({});
@@ -313,10 +316,20 @@ function CreateProductForm({
     }
     const weightResult = parseGrams(weight);
     if (weightResult.error) problems.weight = weightResult.error;
+    const parsedMaxLen = Number(printTextMaxLength);
+    if (
+      requiresPrintText &&
+      (!/^\d+$/.test(printTextMaxLength.trim()) ||
+        !Number.isInteger(parsedMaxLen) ||
+        parsedMaxLen < 1 ||
+        parsedMaxLen > 100)
+    ) {
+      problems.printMax = "Số ký tự tối đa phải từ 1 đến 100.";
+    }
     const bad = Object.keys(problems).filter(key => problems[key]);
     setFieldErr(problems);
     if (bad.length) {
-      setError(`Có ${bad.length} mục cần sửa: ${bad.map(key => labels[key]).join(", ")}. Xem chữ đỏ dưới từng ô.`);
+      setError(`Có ${bad.length} mục cần sửa: ${bad.map(key => labels[key] ?? "Số ký tự tối đa").join(", ")}. Xem chữ đỏ dưới từng ô.`);
       return;
     }
     setSaving(true);
@@ -330,6 +343,8 @@ function CreateProductForm({
         status,
         short_description: shortDesc.trim() || null,
         has_expiry: false,
+        requires_print_text: requiresPrintText,
+        print_text_max_length: requiresPrintText ? parsedMaxLen : 30,
         variants: [
           {
             sku: sku.trim() || `SKU-${Date.now()}`,
@@ -351,6 +366,8 @@ function CreateProductForm({
       setPrice("");
       setOriginalPrice("");
       setWeight("");
+      setRequiresPrintText(false);
+      setPrintTextMaxLength("30");
       onCreated(product);
     } catch (err) {
       if (err instanceof ApiError && err.fieldErrors.length) {
@@ -438,6 +455,34 @@ function CreateProductForm({
         <Field label="Giá gốc (đ, không bắt buộc)" value={originalPrice} error={fieldErr.originalPrice} onChange={edit("originalPrice", setOriginalPrice)} inputMode="numeric" />
         <p className="text-xs text-ink-muted sm:col-span-2">Ví dụ: giá gốc 100.000đ, giá bán 80.000đ sẽ hiện giảm 20%. Xóa giá gốc để bỏ nhãn giảm.</p>
         <Field label="Cân nặng (g)" value={weight} error={fieldErr.weight} hint="Nhập theo gam, ví dụ 3,8 kg = 3800" onChange={edit("weight", setWeight)} inputMode="numeric" required />
+        <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={requiresPrintText}
+              onChange={(e) => setRequiresPrintText(e.target.checked)}
+            />
+            <span>Cần nhập nội dung in</span>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-ink-muted">Số ký tự tối đa</span>
+            <input
+              type="number"
+              min={1}
+              max={100}
+              disabled={!requiresPrintText}
+              value={printTextMaxLength}
+              onChange={(e) => {
+                setPrintTextMaxLength(e.target.value);
+                if (fieldErr.printMax) setFieldErr((c) => ({ ...c, printMax: "" }));
+              }}
+              className="w-20 rounded-sm border border-line bg-paper px-2 py-1 text-center disabled:opacity-50"
+            />
+          </label>
+          {fieldErr.printMax && (
+            <span className="w-full text-xs text-danger">{fieldErr.printMax}</span>
+          )}
+        </div>
       </div>
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
       <button
@@ -481,6 +526,10 @@ function ProductEditDrawer({
   const [categoryId, setCategoryId] = useState(product.category_id);
   const [shortDesc, setShortDesc] = useState(product.short_description ?? "");
   const [description, setDescription] = useState(product.description ?? "");
+  const [requiresPrintText, setRequiresPrintText] = useState(Boolean(product.requires_print_text));
+  const [printTextMaxLength, setPrintTextMaxLength] = useState(
+    String(product.print_text_max_length ?? 30),
+  );
   const [videoUrl, setVideoUrl] = useState(product.video_url ?? null);
   const [videoBusy, setVideoBusy] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -502,8 +551,24 @@ function ProductEditDrawer({
       setError(`Có mục cần sửa: ${[!name.trim() && "Tên", !slug.trim() && "Tên trong đường dẫn"].filter(Boolean).join(", ")}.`);
       return;
     }
+    const parsedMaxLen = Number(printTextMaxLength);
+    if (
+      requiresPrintText &&
+      (!/^\d+$/.test(printTextMaxLength.trim()) ||
+        !Number.isInteger(parsedMaxLen) ||
+        parsedMaxLen < 1 ||
+        parsedMaxLen > 100)
+    ) {
+      setInfoErr({ printMax: "Số ký tự tối đa phải từ 1 đến 100." });
+      setError("Số ký tự tối đa phải từ 1 đến 100.");
+      return;
+    }
     setInfoErr({});
     setSaving(true);
+    const safeMaxLen =
+      Number.isInteger(parsedMaxLen) && parsedMaxLen >= 1 && parsedMaxLen <= 100
+        ? parsedMaxLen
+        : 30;
     const body: ProductUpdateIn = {
       name: name.trim(),
       slug: slug.trim(),
@@ -513,6 +578,8 @@ function ProductEditDrawer({
       category_id: categoryId,
       short_description: shortDesc.trim() || null,
       description: description.trim() || null,
+      requires_print_text: requiresPrintText,
+      print_text_max_length: safeMaxLen,
     };
     try {
       await api.updateProduct(product.id, body);
@@ -607,6 +674,34 @@ function ProductEditDrawer({
           </label>
           <div className="sm:col-span-2">
             <Field label="Mô tả ngắn" value={shortDesc} error={infoErr.short} onChange={setShortDesc} />
+          </div>
+          <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={requiresPrintText}
+                onChange={(e) => setRequiresPrintText(e.target.checked)}
+              />
+              <span>Cần nhập nội dung in</span>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="text-ink-muted">Số ký tự tối đa</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                disabled={!requiresPrintText}
+                value={printTextMaxLength}
+                onChange={(e) => {
+                  setPrintTextMaxLength(e.target.value);
+                  if (infoErr.printMax) setInfoErr((c) => ({ ...c, printMax: "" }));
+                }}
+                className="w-20 rounded-sm border border-line bg-paper px-2 py-1 text-center disabled:opacity-50"
+              />
+            </label>
+            {infoErr.printMax && (
+              <span className="w-full text-xs text-danger">{infoErr.printMax}</span>
+            )}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm">

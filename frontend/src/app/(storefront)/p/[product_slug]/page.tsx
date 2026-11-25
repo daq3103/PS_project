@@ -37,7 +37,7 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
   const initialStock = product.variants.map((v) => ({
     variant_id: v.id,
     title: v.title,
-    unit: v.options?.unit || "cái",
+    unit: v.options?.unit || (product.is_combo ? "combo" : "cái"),
     low_stock_threshold: v.low_stock_threshold,
     cached_available_qty: v.cached_available_qty,
     nearest_expiry_date: v.nearest_expiry_date,
@@ -45,6 +45,52 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
     compare_at_price: v.compare_at_price,
     is_active: v.is_active,
   }));
+
+  const structuredData = productStructuredData(product);
+  const photos = product.images?.length
+    ? [...product.images]
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((image) => ({ src: image.r2_url, alt: image.alt_text || product.name }))
+    : [{ src: productImage(product), alt: product.name }];
+
+  if (product.is_combo) {
+    return (
+      <article className="grid items-start gap-8 pb-24 md:grid-cols-2 md:pb-0">
+        {structuredData && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+            }}
+          />
+        )}
+        <div className="min-w-0">
+          <ProductMediaGallery title={product.name} photos={photos} />
+        </div>
+        <div className="min-w-0">
+          <h1 className="font-display text-3xl leading-tight text-ink md:text-4xl">
+            {product.name}
+          </h1>
+          <VariantStockBox
+            productId={product.id}
+            productSlug={product.slug}
+            initial={initialStock}
+            isCombo
+            comboComponents={product.combo_components ?? []}
+          />
+          {(product.description || product.video_url) && (
+            <div className="mt-6 border-t border-line pt-5">
+              <ProductDescription
+                description={product.description}
+                videoUrl={product.video_url}
+                title={product.name}
+              />
+            </div>
+          )}
+        </div>
+      </article>
+    );
+  }
 
   const policies = api.listPolicies().catch(() => []);
   const reviewsPromise = api.getProductReviews(product.slug).catch(() => ({
@@ -72,12 +118,11 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
   const maxWeight = weights.length ? Math.max(...weights) : 0;
 
   const dimensions = activeVariants.map(v => [v.length_cm, v.width_cm, v.height_cm].filter(Boolean).join("×")).filter(Boolean).join(", ");
-  const structuredData = productStructuredData(product);
   return (
     <article className="grid items-start gap-8 pb-24 md:grid-cols-2 md:pb-0">
       {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData).replace(/</g, "\\u003c")}} />}
       <div className="min-w-0 space-y-5">
-        <ProductMediaGallery title={product.name} photos={product.images?.length ? [...product.images].sort((a,b) => a.sort_order - b.sort_order).map(image => ({src: image.r2_url, alt: image.alt_text || product.name})) : [{src: productImage(product), alt: product.name}]} />
+        <ProductMediaGallery title={product.name} photos={photos} />
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           <InfoCard title="Giao hàng">
             <ul className="list-disc space-y-1 pl-4 text-sm text-ink-muted">
@@ -110,7 +155,13 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
           <p className="mt-3 text-ink-muted">{product.short_description}</p>
         )}
 
-        <VariantStockBox productId={product.id} productSlug={product.slug} initial={initialStock} />
+        <VariantStockBox
+          productId={product.id}
+          productSlug={product.slug}
+          initial={initialStock}
+          requiresPrintText={Boolean(product.requires_print_text)}
+          printTextMaxLength={product.print_text_max_length ?? 30}
+        />
         {productPolicies.length > 0 && (
           <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
             {productPolicies.map((policy, index) => (

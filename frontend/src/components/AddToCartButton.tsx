@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { notify } from "@/lib/notifications";
 import { api } from "@/lib/api-client";
+import { saveBuyNowPrintData, type BuyNowPrintData } from "@/lib/buy-now-print";
 
 export type PurchaseController = {
   state: "idle" | "loading" | "done" | "error";
@@ -21,11 +22,14 @@ export function useProductPurchase({
   availableQty,
   unit,
   productSlug,
+  resolvePrintPayload,
 }: {
   variantId: string;
   availableQty: number;
   unit: string;
   productSlug?: string;
+  /** Returns validated print payload or `{ ok: false }` after showing inline error + scrolling/focusing. */
+  resolvePrintPayload?: () => { ok: true; data: BuyNowPrintData } | { ok: false };
 }): PurchaseController {
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
@@ -48,7 +52,16 @@ export function useProductPurchase({
       notify(errText, "error");
       return;
     }
+    let printData: BuyNowPrintData = {};
+    if (resolvePrintPayload) {
+      const check = resolvePrintPayload();
+      if (!check.ok) {
+        return;
+      }
+      printData = check.data;
+    }
     setState("loading");
+    setMsg("");
     try {
       const destination =
         buyNow && productSlug
@@ -56,10 +69,11 @@ export function useProductPurchase({
           : window.location.pathname + window.location.search;
       await api.me();
       if (buyNow && productSlug) {
+        saveBuyNowPrintData(variantId, printData);
         window.location.assign(destination);
         return;
       }
-      await api.addToCart(variantId, chosen);
+      await api.addToCart(variantId, chosen, printData);
       setState("done");
       setMsg(`Đã thêm ${chosen} ${unit || "cái"} vào giỏ`);
     } catch (e) {

@@ -56,6 +56,15 @@ class Product(Base):
     pet_type: Mapped[str] = mapped_column(String(20), nullable=False)
     life_stage: Mapped[str | None] = mapped_column(String(30))
     has_expiry: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    requires_print_text: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    print_text_max_length: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=30, server_default="30"
+    )
+    is_combo: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     short_description: Mapped[str | None] = mapped_column(String(500))
     description: Mapped[str | None] = mapped_column(Text)
     video_storage_key: Mapped[str | None] = mapped_column(Text)
@@ -88,6 +97,50 @@ class Product(Base):
     images: Mapped[list[ProductImage]] = relationship(
         back_populates="product", cascade="all, delete-orphan"
     )
+    combo_items: Mapped[list[ComboComponent]] = relationship(
+        "ComboComponent",
+        foreign_keys="[ComboComponent.combo_product_id]",
+        back_populates="combo_product",
+        cascade="all, delete-orphan",
+        order_by="ComboComponent.sort_order",
+    )
+
+    @property
+    def combo_components(self) -> list[dict]:
+        if not self.is_combo:
+            return []
+        loaded = self.__dict__.get("combo_items") or []
+        out: list[dict] = []
+        for comp in sorted(loaded, key=lambda c: (c.sort_order, str(c.id))):
+            variant = comp.__dict__.get("component_variant")
+            if not variant:
+                continue
+            cprod = variant.__dict__.get("product")
+            if not cprod:
+                continue
+            cimages = sorted(
+                cprod.__dict__.get("images") or [],
+                key=lambda i: (i.sort_order, i.created_at),
+            )
+            img = next((i for i in cimages if i.variant_id == variant.id), None)
+            if img is None:
+                img = next((i for i in cimages if i.variant_id is None), None)
+            if img is None and cimages:
+                img = cimages[0]
+            out.append(
+                {
+                    "component_id": comp.id,
+                    "component_variant_id": variant.id,
+                    "product_name": cprod.name,
+                    "product_slug": cprod.slug,
+                    "variant_title": variant.title,
+                    "qty": comp.qty,
+                    "image": img.r2_url if img else None,
+                    "requires_print_text": bool(cprod.requires_print_text),
+                    "print_text_max_length": int(cprod.print_text_max_length or 30),
+                }
+            )
+        return out
 
 
 class ProductVariant(Base):
@@ -178,3 +231,24 @@ class ProductVideoUpload(Base):
     storage_key: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ComboComponent(Base):
+    __tablename__ = "combo_components"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    combo_product_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    component_variant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("product_variants.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    qty: Mapped[int] = mapped_column(Integer, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+    combo_product: Mapped[Product] = relationship(
+        "Product", foreign_keys=[combo_product_id], back_populates="combo_items"
+    )
+    component_variant: Mapped[ProductVariant] = relationship(
+        "ProductVariant", foreign_keys=[component_variant_id]
+    )

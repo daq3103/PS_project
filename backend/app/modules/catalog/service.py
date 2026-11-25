@@ -7,19 +7,78 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.catalog import Category, Product, ProductImage, ProductVariant, Review
+from app.models.catalog import (
+    Category,
+    ComboComponent,
+    Product,
+    ProductImage,
+    ProductVariant,
+    Review,
+)
 from app.modules.admin.archive import visible
+from app.modules.catalog.combo_utils import compute_combo_available_qty, load_combo_specs_map
 from app.modules.catalog.schemas import (
     CategoryCreate,
     CategoryUpdate,
     ProductCreate,
     ProductImageUpdateIn,
+    ProductOut,
     ProductReviewsOut,
     ProductUpdate,
     PublicReviewItemOut,
     VariantCreate,
     VariantUpdate,
 )
+from app.modules.inventory.fefo_service import (
+    refresh_combos_for_component_product,
+    refresh_combos_for_component_variants,
+)
+
+
+def _product_load_options():
+    return (
+        selectinload(Product.variants),
+        selectinload(Product.images),
+        selectinload(Product.combo_items)
+        .selectinload(ComboComponent.component_variant)
+        .selectinload(ProductVariant.product)
+        .selectinload(Product.images),
+    )
+
+
+def compute_loaded_combo_qty(product: Product) -> int:
+    loaded = getattr(product, "combo_items", None) or []
+    entries: list[dict] = []
+    for cc in loaded:
+        cv = cc.__dict__.get("component_variant")
+        if not cv:
+            return 0
+        cp = cv.__dict__.get("product")
+        if not cp:
+            return 0
+        entries.append(
+            {
+                "qty": cc.qty,
+                "available_qty": cv.cached_available_qty,
+                "variant_is_active": bool(cv.is_active),
+                "product_is_active": cp.status == "active",
+            }
+        )
+    return compute_combo_available_qty(entries)
+
+
+def to_product_out(product: Product) -> ProductOut:
+    out = ProductOut.model_validate(product)
+    if getattr(product, "is_combo", False):
+        avail = compute_loaded_combo_qty(product)
+        out = out.model_copy(
+            update={
+                "variants": [
+                    v.model_copy(update={"cached_available_qty": avail}) for v in out.variants
+                ]
+            }
+        )
+    return out
 
 
 async def list_categories(session: AsyncSession, *, active_only: bool = False) -> list[Category]:
@@ -59,7 +118,7 @@ async def get_product_by_slug(session: AsyncSession, slug: str) -> Product:
     stmt = (
         select(Product)
         .where(Product.slug == slug, visible(Product.id, "products"))
-        .options(selectinload(Product.variants), selectinload(Product.images))
+        .options(*_product_load_options())
     )
     product = await session.scalar(stmt)
     if not product:
@@ -71,7 +130,7 @@ async def get_product(session: AsyncSession, product_id: UUID) -> Product:
     stmt = (
         select(Product)
         .where(Product.id == product_id, visible(Product.id, "products"))
-        .options(selectinload(Product.variants), selectinload(Product.images))
+        .options(*_product_load_options())
     )
     product = await session.scalar(stmt)
     if not product:
@@ -100,11 +159,12 @@ async def list_products(
     max_price: int | None = None,
     life_stage: str | None = None,
     in_stock: bool = False,
+    is_combo: bool | None = None,
     sort: str = "newest",
     limit: int = 50,
     offset: int = 0,
 ) -> list[Product]:
-    stmt = select(Product).where(visible(Product.id, "products")).options(selectinload(Product.variants), selectinload(Product.images))
+    stmt = select(Product).where(visible(Product.id, "products")).options(*_product_load_options())
 
     if public_only:
         stmt = stmt.join(Category, Product.category_id == Category.id).where(Category.is_active.is_(True))
@@ -116,6 +176,8 @@ async def list_products(
         stmt = stmt.where(Product.category_id == category_id)
     if status_filter:
         stmt = stmt.where(Product.status == status_filter)
+    if is_combo is not None:
+        stmt = stmt.where(Product.is_combo.is_(is_combo))
     if pet_type:
         stmt = stmt.where(Product.pet_type.in_([pet_type, "both"]))
     if brand:
@@ -168,6 +230,14 @@ async def list_products(
 
 async def product_stock_snapshot(session: AsyncSession, product_id: UUID) -> list[dict]:
     product = await get_product(session, product_id)
+    is_combo = bool(getattr(product, "is_combo", False))
+    combo_avail: int | None = None
+    if is_combo:
+        if session is not None and hasattr(session, "execute"):
+            specs = (await load_combo_specs_map(session, [product.id])).get(product.id, [])
+            combo_avail = compute_combo_available_qty(specs)
+        else:
+            combo_avail = compute_loaded_combo_qty(product)
     return [
         {
             "variant_id": str(v.id),
@@ -175,7 +245,7 @@ async def product_stock_snapshot(session: AsyncSession, product_id: UUID) -> lis
             "unit": v.options.get("unit") or "cái",
             "sku": v.sku,
             "low_stock_threshold": getattr(v, "low_stock_threshold", 5),
-            "cached_available_qty": v.cached_available_qty,
+            "cached_available_qty": combo_avail if combo_avail is not None else v.cached_available_qty,
             "nearest_expiry_date": v.nearest_expiry_date.isoformat()
             if v.nearest_expiry_date
             else None,
@@ -266,9 +336,11 @@ async def update_product(
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(product, k, v)
     await session.flush()
+    if hasattr(session, "execute") and not getattr(product, "is_combo", False):
+        await refresh_combos_for_component_product(session, product.id)
 
     await session.refresh(product, attribute_names=["updated_at"])
-    return product
+    return await get_product(session, product.id)
 
 
 async def create_variant(
@@ -306,6 +378,8 @@ async def update_variant(
     for k, v in changes.items():
         setattr(variant, k, v)
     await session.flush()
+    if hasattr(session, "execute"):
+        await refresh_combos_for_component_variants(session, [variant.id])
     await session.refresh(variant)
     return variant, product.slug
 

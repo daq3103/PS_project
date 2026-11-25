@@ -46,6 +46,8 @@ class CartItem(Base):
         UUID(as_uuid=True), ForeignKey("product_variants.id", ondelete="CASCADE"), nullable=False
     )
     qty: Mapped[int] = mapped_column(Integer, nullable=False)
+    print_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    combo_print_texts: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -134,6 +136,10 @@ class OrderItem(Base):
     unit_price: Mapped[int] = mapped_column(BigInteger, nullable=False)
     line_total: Mapped[int] = mapped_column(BigInteger, nullable=False)
     discount_amount: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    print_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    parent_item_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("order_items.id", ondelete="CASCADE"), nullable=True
+    )
 
 
 class OrderStatusHistory(Base):

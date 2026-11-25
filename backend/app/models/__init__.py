@@ -3,7 +3,14 @@
 from app.models import rescue_workflow as rescue_workflow
 from app.models.admin_archive import AdminArchive as AdminArchive
 from app.models.analytics import AnalyticsEvent
-from app.models.catalog import Category, Product, ProductImage, ProductVariant, Review
+from app.models.catalog import (
+    Category,
+    ComboComponent,
+    Product,
+    ProductImage,
+    ProductVariant,
+    Review,
+)
 from app.models.commerce import (
     Cart,
     CartItem,
@@ -75,6 +82,7 @@ __all__ = [
     "PasswordResetToken",
     "StaffRoleChange",
     "Category",
+    "ComboComponent",
     "Product",
     "ProductVariant",
     "ProductImage",

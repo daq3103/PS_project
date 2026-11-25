@@ -7,6 +7,7 @@ import { sanitizeClientPrintText, type BuyNowPrintData } from "@/lib/buy-now-pri
 import { saleInfo } from "@/lib/product-pricing";
 import { formatVnd } from "@/lib/format";
 import { AddToCartButton, useProductPurchase } from "./AddToCartButton";
+import { FreeShipZones } from "./FreeShipZones";
 import { MobileStickyBuyBar } from "./MobileStickyBuyBar";
 
 type StockRow = {
@@ -205,6 +206,7 @@ export function VariantStockBox({
                 Tiết kiệm {formatVnd(sale.savings)}
               </p>
             )}
+            <FreeShipZones />
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
               {isLowStock ? (
                 <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-danger">

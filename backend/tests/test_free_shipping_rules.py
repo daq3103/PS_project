@@ -15,7 +15,13 @@ from app.models.catalog import Category, Product, ProductVariant
 from app.models.commerce import Promotion
 from app.models.free_shipping import FreeShippingRule
 from app.models.inventory import InventoryLot
-from app.modules.catalog.free_shipping import area_matches, regional_minimum, router
+from app.modules.catalog.free_shipping import (
+    area_matches,
+    build_free_zones,
+    public_router,
+    regional_minimum,
+    router,
+)
 from app.modules.order.checkout import checkout, create_quote
 from app.modules.order.schemas import CheckoutRequest
 
@@ -268,3 +274,167 @@ def test_area_matches(districts, district, address_text, expected):
 async def test_regional_minimum_address_text(address, areas, expected):
     fake_db = _FakeRulesDb([(150_000, areas)])
     assert await regional_minimum(fake_db, address) == expected
+
+
+class _FakeScalarsResult:
+    def __init__(self, rows):
+        self._rows = list(rows)
+
+    def all(self):
+        return list(self._rows)
+
+
+class _FakeScalarsDb:
+    def __init__(self, rows):
+        self._rows = list(rows)
+
+    async def scalars(self, _stmt):
+        return _FakeScalarsResult(self._rows)
+
+
+def test_build_free_zones_filters_and_sorts():
+    rules = [
+        FreeShippingRule(
+            id=10,
+            enabled=True,
+            minimum_subtotal=300_000,
+            areas=[
+                {"province_id": 4, "districts": []},
+                {"province_id": 999, "districts": ["Unknown"]},
+            ],
+        ),
+        FreeShippingRule(
+            id=5,
+            enabled=False,
+            minimum_subtotal=0,
+            areas=[{"province_id": 2, "districts": []}],
+        ),
+        FreeShippingRule(
+            id=3,
+            enabled=True,
+            minimum_subtotal=0,
+            areas=[{"province_id": 4, "districts": []}],
+        ),
+        FreeShippingRule(
+            id=1,
+            enabled=True,
+            minimum_subtotal=0,
+            areas=[{"province_id": 1, "districts": ["Cầu Giấy", "Đống Đa"]}],
+        ),
+        FreeShippingRule(
+            id=11,
+            enabled=True,
+            minimum_subtotal=50_000,
+            areas=[{"province_id": 999, "districts": []}],
+        ),
+    ]
+    assert build_free_zones(rules) == [
+        {
+            "minimum_subtotal": 0,
+            "areas": [
+                {
+                    "province_id": 1,
+                    "province_name": "Hà Nội",
+                    "districts": ["Cầu Giấy", "Đống Đa"],
+                }
+            ],
+        },
+        {
+            "minimum_subtotal": 0,
+            "areas": [
+                {
+                    "province_id": 4,
+                    "province_name": "Hải Phòng",
+                    "districts": [],
+                }
+            ],
+        },
+        {
+            "minimum_subtotal": 300_000,
+            "areas": [
+                {
+                    "province_id": 4,
+                    "province_name": "Hải Phòng",
+                    "districts": [],
+                }
+            ],
+        },
+    ]
+
+
+async def test_public_free_zones_endpoint_no_auth():
+    app = FastAPI()
+    app.include_router(public_router)
+    rows = [
+        FreeShippingRule(
+            id=1,
+            enabled=True,
+            minimum_subtotal=0,
+            areas=[{"province_id": 1, "districts": ["Cầu Giấy"]}, {"province_id": 999, "districts": []}],
+        ),
+        FreeShippingRule(
+            id=2,
+            enabled=True,
+            minimum_subtotal=200_000,
+            areas=[{"province_id": 4, "districts": []}],
+        ),
+    ]
+    app.dependency_overrides[get_db] = lambda: _FakeScalarsDb(rows)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        res = await client.get("/api/v1/shipping/free-zones")
+        assert res.status_code == 200
+        assert res.headers.get("cache-control") == "public, max-age=30"
+        assert res.json() == {
+            "zones": [
+                {
+                    "minimum_subtotal": 0,
+                    "areas": [
+                        {
+                            "province_id": 1,
+                            "province_name": "Hà Nội",
+                            "districts": ["Cầu Giấy"],
+                        }
+                    ],
+                },
+                {
+                    "minimum_subtotal": 200_000,
+                    "areas": [
+                        {
+                            "province_id": 4,
+                            "province_name": "Hải Phòng",
+                            "districts": [],
+                        }
+                    ],
+                },
+            ]
+        }
+
+
+async def test_public_free_zones_db(db):
+    db.add_all(
+        [
+            FreeShippingRule(enabled=False, minimum_subtotal=0, areas=[{"province_id": 2, "districts": []}]),
+            FreeShippingRule(enabled=True, minimum_subtotal=300_000, areas=[{"province_id": 4, "districts": []}]),
+            FreeShippingRule(enabled=True, minimum_subtotal=0, areas=[{"province_id": 1, "districts": ["Cầu Giấy"]}]),
+        ]
+    )
+    await db.flush()
+    app = FastAPI()
+    app.include_router(public_router)
+    app.dependency_overrides[get_db] = lambda: db
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        res = await client.get("/api/v1/shipping/free-zones")
+        assert res.status_code == 200
+        assert res.headers.get("cache-control") == "public, max-age=30"
+        assert res.json() == {
+            "zones": [
+                {
+                    "minimum_subtotal": 0,
+                    "areas": [{"province_id": 1, "province_name": "Hà Nội", "districts": ["Cầu Giấy"]}],
+                },
+                {
+                    "minimum_subtotal": 300_000,
+                    "areas": [{"province_id": 4, "province_name": "Hải Phòng", "districts": []}],
+                },
+            ]
+        }

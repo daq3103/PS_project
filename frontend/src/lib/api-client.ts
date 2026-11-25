@@ -361,6 +361,8 @@ export const api = {
     apiFetch<{ shipping_base_fee: number; shipping_per_kg_fee: number }>("/api/v1/admin/shop/shipping", {
       method: "PUT", body: JSON.stringify(body), cache: "no-store",
     }),
+  freeShipZones: () =>
+    apiFetch<{ zones: FreeShipZone[] }>("/api/v1/shipping/free-zones", { cache: "no-store" }),
   adminFreeShippingRules: () => apiFetch<FreeShippingRule[]>("/api/v1/admin/shop/shipping/rules", { cache: "no-store" }),
   saveFreeShippingRule: (body: Omit<FreeShippingRule, "id">, id?: number) =>
     apiFetch<FreeShippingRule>(`/api/v1/admin/shop/shipping/rules${id === undefined ? "" : `/${id}`}`, {
@@ -990,6 +992,17 @@ export type FreeShippingRule = {
   enabled: boolean;
   minimum_subtotal: number;
   areas: { province_id: number; districts: string[] }[];
+};
+
+export type FreeShipZoneArea = {
+  province_id: number;
+  province_name: string;
+  districts: string[];
+};
+
+export type FreeShipZone = {
+  minimum_subtotal: number;
+  areas: FreeShipZoneArea[];
 };
 
 export type ShippingAddressInput = {

@@ -77,6 +77,46 @@ router = APIRouter(
     dependencies=[Depends(require_shop_staff)],
 )
 
+public_router = APIRouter(prefix="/api/v1/shipping", tags=["catalog"])
+
+
+def build_free_zones(rules) -> list[dict]:
+    ordered = sorted(
+        (rule for rule in rules if rule.enabled),
+        key=lambda rule: (rule.minimum_subtotal, rule.id or 0),
+    )
+    zones: list[dict] = []
+    for rule in ordered:
+        areas = [
+            {
+                "province_id": pid,
+                "province_name": PROVINCES[pid],
+                "districts": [
+                    d for d in (area.get("districts") or []) if isinstance(d, str) and d.strip()
+                ],
+            }
+            for area in (rule.areas or [])
+            if isinstance(area, dict)
+            and type(pid := area.get("province_id")) is int
+            and pid in PROVINCES
+        ]
+        if areas:
+            zones.append({"minimum_subtotal": rule.minimum_subtotal, "areas": areas})
+    return zones
+
+
+@public_router.get("/free-zones")
+async def list_free_zones(response: Response, db: Db) -> dict[str, list[dict]]:
+    response.headers["Cache-Control"] = "public, max-age=30"
+    rules = (
+        await db.scalars(
+            select(FreeShippingRule)
+            .where(FreeShippingRule.enabled.is_(True))
+            .order_by(FreeShippingRule.minimum_subtotal, FreeShippingRule.id)
+        )
+    ).all()
+    return {"zones": build_free_zones(rules)}
+
 
 @router.get("", response_model=list[RuleOut])
 async def list_rules(db: Db):

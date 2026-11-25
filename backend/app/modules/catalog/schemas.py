@@ -212,3 +212,35 @@ class ProductOut(BaseModel):
     updated_at: datetime
     variants: list[VariantOut] = Field(default_factory=list)
     images: list[ProductImageOut] = Field(default_factory=list)
+
+
+class StockVariantOut(BaseModel):
+    variant_id: str
+    title: str
+    unit: str
+    sku: str
+    low_stock_threshold: int = 5
+    cached_available_qty: int
+    nearest_expiry_date: str | None = None
+    price: int
+    compare_at_price: int | None = None
+    is_active: bool
+
+
+class ProductStockOut(BaseModel):
+    product_id: str
+    variants: list[StockVariantOut] = Field(default_factory=list)
+
+
+class PublicReviewItemOut(BaseModel):
+    id: UUID
+    reviewer_name: str
+    rating: int = Field(ge=1, le=5)
+    content: str | None = None
+    created_at: datetime
+
+
+class ProductReviewsOut(BaseModel):
+    average: float
+    count: int
+    items: list[PublicReviewItemOut] = Field(default_factory=list)

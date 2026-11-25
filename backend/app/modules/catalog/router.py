@@ -29,6 +29,8 @@ from app.modules.catalog.schemas import (
     ProductImageOut,
     ProductImageUpdateIn,
     ProductOut,
+    ProductReviewsOut,
+    ProductStockOut,
     ProductUpdate,
     VariantCreate,
     VariantOut,
@@ -194,17 +196,27 @@ async def get_product(
     return ProductOut.model_validate(product)
 
 
-@router.get("/products/{product_id}/stock")
+@router.get("/products/{slug}/reviews", response_model=ProductReviewsOut)
+async def get_product_reviews(
+    slug: str,
+    session: AsyncSession = Depends(get_db),
+) -> ProductReviewsOut:
+    product = await service.get_product_by_slug(session, slug)
+    await require_public_product(session, product)
+    return await service.list_public_product_reviews(session, product.id, limit=20)
+
+
+@router.get("/products/{product_id}/stock", response_model=ProductStockOut)
 async def get_product_stock(
     product_id: UUID,
     response: Response,
     session: AsyncSession = Depends(get_db),
-) -> dict:
+) -> ProductStockOut:
     """Tồn kho / HSD gần nhất — cache ngắn ≤ 30s cho hộp biến thể trên storefront."""
     await require_public_product(session, await service.get_product(session, product_id))
     rows = await service.product_stock_snapshot(session, product_id)
     response.headers["Cache-Control"] = "public, max-age=30"
-    return {"product_id": str(product_id), "variants": rows}
+    return ProductStockOut(product_id=str(product_id), variants=rows)
 
 
 @router.post("/products", response_model=ProductOut, status_code=status.HTTP_201_CREATED)

@@ -4,6 +4,7 @@ import { ProductDescription } from "@/components/ProductDescription";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ProductCard";
+import { ProductReviews } from "@/components/ProductReviews";
 import { VariantStockBox } from "@/components/VariantStockBox";
 import { api, ApiError, type ProductDto } from "@/lib/api-client";
 
@@ -37,6 +38,7 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
     variant_id: v.id,
     title: v.title,
     unit: v.options?.unit || "cái",
+    low_stock_threshold: v.low_stock_threshold,
     cached_available_qty: v.cached_available_qty,
     nearest_expiry_date: v.nearest_expiry_date,
     price: v.price,
@@ -45,6 +47,11 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
   }));
 
   const policies = api.listPolicies().catch(() => []);
+  const reviewsPromise = api.getProductReviews(product.slug).catch(() => ({
+    average: 0,
+    count: 0,
+    items: [],
+  }));
   let related: ProductDto[] = [];
   try {
     related = await api.listProducts(
@@ -53,7 +60,8 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
   } catch {
     related = [];
   }
-  const productPolicies = (await policies)
+  const [loadedPolicies, reviews] = await Promise.all([policies, reviewsPromise]);
+  const productPolicies = loadedPolicies
     .filter(policy => (policy.slug === "doi-tra" || policy.slug === "giao-hang") && policy.product_summary)
     .sort((a, b) => Number(b.slug === "doi-tra") - Number(a.slug === "doi-tra"));
   const relatedProducts = related.filter((p) => p.id !== product.id).slice(0, 4);
@@ -66,7 +74,7 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
   const dimensions = activeVariants.map(v => [v.length_cm, v.width_cm, v.height_cm].filter(Boolean).join("×")).filter(Boolean).join(", ");
   const structuredData = productStructuredData(product);
   return (
-    <article className="grid items-start gap-8 md:grid-cols-2">
+    <article className="grid items-start gap-8 pb-24 md:grid-cols-2 md:pb-0">
       {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData).replace(/</g, "\\u003c")}} />}
       <div className="min-w-0 space-y-5">
         <ProductMediaGallery title={product.name} photos={product.images?.length ? [...product.images].sort((a,b) => a.sort_order - b.sort_order).map(image => ({src: image.r2_url, alt: image.alt_text || product.name})) : [{src: productImage(product), alt: product.name}]} />
@@ -141,6 +149,8 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
         )}
 
       </div>
+
+      <ProductReviews reviews={reviews} />
 
       {relatedProducts.length > 0 && (
         <section className="mt-10 md:col-span-2">

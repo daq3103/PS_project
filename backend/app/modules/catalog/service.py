@@ -7,14 +7,16 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.catalog import Category, Product, ProductImage, ProductVariant
+from app.models.catalog import Category, Product, ProductImage, ProductVariant, Review
 from app.modules.admin.archive import visible
 from app.modules.catalog.schemas import (
     CategoryCreate,
     CategoryUpdate,
     ProductCreate,
     ProductImageUpdateIn,
+    ProductReviewsOut,
     ProductUpdate,
+    PublicReviewItemOut,
     VariantCreate,
     VariantUpdate,
 )
@@ -172,6 +174,7 @@ async def product_stock_snapshot(session: AsyncSession, product_id: UUID) -> lis
             "title": v.title,
             "unit": v.options.get("unit") or "cái",
             "sku": v.sku,
+            "low_stock_threshold": getattr(v, "low_stock_threshold", 5),
             "cached_available_qty": v.cached_available_qty,
             "nearest_expiry_date": v.nearest_expiry_date.isoformat()
             if v.nearest_expiry_date
@@ -182,6 +185,59 @@ async def product_stock_snapshot(session: AsyncSession, product_id: UUID) -> lis
         }
         for v in product.variants
     ]
+
+
+def mask_reviewer_name(name: str) -> str:
+    cleaned = (name or "").strip()
+    if not cleaned:
+        return "Khách ***"
+    parts = cleaned.split()
+    if len(parts) == 1:
+        word = parts[0]
+        if word.endswith("***"):
+            return word
+        return f"{word[0]}***"
+    second = parts[1]
+    if second.startswith("*"):
+        return f"{parts[0]} ***"
+    return f"{parts[0]} {second[0]}***"
+
+
+async def list_public_product_reviews(
+    session: AsyncSession, product_id: UUID, *, limit: int = 20
+) -> ProductReviewsOut:
+    stats_row = (
+        await session.execute(
+            select(func.count(Review.id), func.avg(Review.rating)).where(
+                Review.product_id == product_id,
+                Review.is_approved.is_(True),
+            )
+        )
+    ).one()
+    total_count = int(stats_row[0] or 0)
+    avg_val = stats_row[1]
+    average = round(float(avg_val), 1) if total_count > 0 and avg_val is not None else 0.0
+    if total_count == 0:
+        return ProductReviewsOut(average=0.0, count=0, items=[])
+
+    stmt = (
+        select(Review)
+        .where(Review.product_id == product_id, Review.is_approved.is_(True))
+        .order_by(Review.created_at.desc(), Review.id.desc())
+        .limit(limit)
+    )
+    rows = (await session.scalars(stmt)).all()
+    items = [
+        PublicReviewItemOut(
+            id=r.id,
+            reviewer_name=mask_reviewer_name(r.reviewer_name),
+            rating=r.rating,
+            content=r.content,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
+    return ProductReviewsOut(average=average, count=total_count, items=items)
 
 
 async def create_product(session: AsyncSession, data: ProductCreate) -> Product:

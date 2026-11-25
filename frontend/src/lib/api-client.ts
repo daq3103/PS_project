@@ -32,9 +32,24 @@ export type VariantDto = {
   length_cm: number;
   width_cm: number;
   height_cm: number;
+  low_stock_threshold?: number;
   cached_available_qty: number;
   nearest_expiry_date: string | null;
   is_active: boolean;
+};
+
+export type PublicReviewItemDto = {
+  id: string;
+  reviewer_name: string;
+  rating: number;
+  content: string | null;
+  created_at: string;
+};
+
+export type ProductReviewsDto = {
+  average: number;
+  count: number;
+  items: PublicReviewItemDto[];
 };
 
 export type ProductImageOut = {
@@ -363,11 +378,16 @@ export const api = {
     apiFetch<ProductDto>(`/api/v1/products/by-slug/${slug}`, {
       cache: "no-store",
     }),
+  getProductReviews: (slug: string) =>
+    apiFetch<ProductReviewsDto>(`/api/v1/products/${encodeURIComponent(slug)}/reviews`, {
+      cache: "no-store",
+    }),
   getStock: (productId: string) =>
     apiFetch<{ variants: Array<{
       variant_id: string;
       title: string;
       unit: string;
+      low_stock_threshold?: number;
       cached_available_qty: number;
       nearest_expiry_date: string | null;
       price: number;

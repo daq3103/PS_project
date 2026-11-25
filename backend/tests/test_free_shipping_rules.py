@@ -15,7 +15,7 @@ from app.models.catalog import Category, Product, ProductVariant
 from app.models.commerce import Promotion
 from app.models.free_shipping import FreeShippingRule
 from app.models.inventory import InventoryLot
-from app.modules.catalog.free_shipping import router
+from app.modules.catalog.free_shipping import area_matches, regional_minimum, router
 from app.modules.order.checkout import checkout, create_quote
 from app.modules.order.schemas import CheckoutRequest
 
@@ -75,6 +75,9 @@ def rule(*, minimum=0, enabled=True, districts=()):
         ({"province_id": 1, "district": "  dong   da "}, ("Quận Đống Đa",), True, True),
         ({"province": "Hà Nội", "district_name": "Đống Đa"}, ("Quận Đống Đa",), True, True),
         ({"province_id": 1, "district": "Ba Đình"}, ("Quận Đống Đa",), True, False),
+        ({"province_id": 1, "full_address": "Số 1 Trần Duy Hưng, Cầu Giấy, Hà Nội"}, ("Cầu Giấy",), True, True),
+        ({"province_id": 1, "full_address": "Số 1 Trần Duy Hưng, Cầu Giấy, Hà Nội"}, ("Quận Cầu Giấy",), True, True),
+        ({"province_id": 1, "full_address": "Số 1 Láng, Đống Đa"}, ("Cầu Giấy",), True, False),
         ({"province_id": 1}, ("Quận Đống Đa",), True, False),
         ({"province_id": 2, "district": "Đống Đa"}, ("Quận Đống Đa",), True, False),
         ({"province_id": 999, "province": "Hà Nội"}, (), True, False),
@@ -192,3 +195,76 @@ async def test_admin_rule_crud_and_validation(db):
         assert (await client.delete(url)).status_code == 204
         assert (await client.delete(url)).status_code == 404
         assert (await client.get(RULES_URL)).json() == []
+
+
+class _FakeRulesDb:
+    def __init__(self, rows):
+        self.rows = rows
+
+    async def execute(self, _stmt):
+        return list(self.rows)
+
+
+@pytest.mark.parametrize(
+    "districts,district,address_text,expected",
+    [
+        (["Cầu Giấy"], "", "Số 1 Trần Duy Hưng, Cầu Giấy, Hà Nội", True),
+        (["Quận Cầu Giấy"], None, "Số 1 Trần Duy Hưng, Cầu Giấy, Hà Nội", True),
+        (["Cầu Giấy"], "", "Số 1 Láng, Đống Đa", False),
+        (["La"], "", "Số 1 Láng, Đống Đa", False),
+        ([], "", "Số 1 Láng, Đống Đa", True),
+        (["Cầu Giấy"], "Quận Cầu Giấy", "Số 1 Láng, Đống Đa", True),
+        (["Cầu Giấy"], "Đống Đa", "Số 1 Trần Duy Hưng, Cầu Giấy, Hà Nội", False),
+        (["Quận 1"], "", "Số 1 Lê Lợi, Quận 3, TP HCM", False),
+        (["Quận 1"], "", "12 Nguyễn Huệ, Q1", True),
+        (["Quận 1"], "", "12 Nguyễn Huệ, quận 1", True),
+        (["Quận 1"], "", "12 Nguyễn Huệ, Q.1", True),
+        (["Quận 1"], "", "12 Nguyễn Huệ, Q 1", True),
+        (["Quận 1"], "", "12 Nguyễn Huệ, Q. 1", True),
+        (["Quận 1"], "", "12 Nguyễn Huệ, Quận 10", False),
+        (["Quận 1"], "1", "Số 1 Lê Lợi, Quận 3, TP HCM", True),
+    ],
+)
+def test_area_matches(districts, district, address_text, expected):
+    area = {"province_id": 1, "districts": districts}
+    assert area_matches(area, district, address_text) is expected
+
+
+@pytest.mark.parametrize(
+    "address,areas,expected",
+    [
+        (
+            {"province_id": 1, "full_address": "Số 1 Trần Duy Hưng, Cầu Giấy, Hà Nội"},
+            [{"province_id": 1, "districts": ["Cầu Giấy"]}],
+            150_000,
+        ),
+        (
+            {"province_id": 1, "full_address": "Số 1 Láng, Đống Đa"},
+            [{"province_id": 1, "districts": ["Cầu Giấy"]}],
+            None,
+        ),
+        (
+            {"province_id": 1, "full_address": "Số 1 Láng, Đống Đa"},
+            [{"province_id": 1, "districts": []}],
+            150_000,
+        ),
+        (
+            {"province_id": 1, "district": "Cầu Giấy", "full_address": "Số 1 Láng, Đống Đa"},
+            [{"province_id": 1, "districts": ["Quận Cầu Giấy"]}],
+            150_000,
+        ),
+        (
+            {"province_id": 1, "district": "Đống Đa", "full_address": "Số 1 Trần Duy Hưng, Cầu Giấy, Hà Nội"},
+            [{"province_id": 1, "districts": ["Cầu Giấy"]}],
+            None,
+        ),
+        (
+            {"province_id": 1, "street": "Số 1 Trần Duy Hưng", "ward": "Trung Hòa, Cầu Giấy"},
+            [{"province_id": 1, "districts": ["Cầu Giấy"]}],
+            150_000,
+        ),
+    ],
+)
+async def test_regional_minimum_address_text(address, areas, expected):
+    fake_db = _FakeRulesDb([(150_000, areas)])
+    assert await regional_minimum(fake_db, address) == expected

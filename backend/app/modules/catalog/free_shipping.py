@@ -1,3 +1,4 @@
+import re
 import unicodedata
 from typing import Annotated
 
@@ -113,6 +114,25 @@ async def delete_rule(rule_id: int, db: Db):
     return Response(status_code=204)
 
 
+def area_matches(area: dict, district: str | None, address_text: str = "") -> bool:
+    districts = area.get("districts") or []
+    if not districts:
+        return True
+    keys = [key for value in districts if (key := district_key(value))]
+    if isinstance(district, str) and district.strip():
+        return district_key(district) in keys
+    normalized = location_key(address_text)
+    return any(
+        re.search(
+            r"(?<![a-z0-9])"
+            + (rf"(?:quan |q\.? ?){re.escape(key)}" if key.isdigit() else re.escape(key))
+            + r"(?![a-z0-9])",
+            normalized,
+        )
+        for key in keys
+    )
+
+
 async def regional_minimum(db: AsyncSession, address: dict) -> int | None:
     province_id = address.get("province_id")
     if province_id in (None, "", 0):
@@ -124,7 +144,18 @@ async def regional_minimum(db: AsyncSession, address: dict) -> int | None:
         return None
 
     name = address.get("district") or address.get("district_name")
-    district = district_key(name) if isinstance(name, str) else ""
+    district = name if isinstance(name, str) and name.strip() else ""
+    address_text = (
+        ""
+        if district
+        else location_key(
+            ", ".join(
+                value
+                for field in ("full_address", "street", "street_address", "ward", "ward_name")
+                if isinstance(value := address.get(field), str) and value.strip()
+            )
+        )
+    )
     rules = await db.execute(
         select(FreeShippingRule.minimum_subtotal, FreeShippingRule.areas)
         .where(FreeShippingRule.enabled.is_(True))
@@ -135,7 +166,7 @@ async def regional_minimum(db: AsyncSession, address: dict) -> int | None:
             for minimum, areas in rules
             for area in areas
             if area["province_id"] == province_id
-            and (not area["districts"] or district in map(district_key, area["districts"]))
+            and area_matches(area, district, address_text)
         ),
         default=None,
     )

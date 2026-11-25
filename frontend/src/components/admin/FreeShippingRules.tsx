@@ -149,7 +149,7 @@ export function FreeShippingRules() {
               <textarea className={inputClass} rows={2} value={area.districts} onChange={event => {
                 setDraft({ ...draft, areas: draft.areas.map(a => a.province_id === area.province_id ? { ...a, districts: event.target.value } : a) });
               }} />
-              <span className="mt-1 block text-xs text-ink-muted">Ngăn cách các tên bằng dấu phẩy hoặc xuống dòng. Để trống để miễn phí toàn tỉnh/thành phố.</span>
+              <span className="mt-1 block text-xs text-ink-muted">Để trống = cả tỉnh/thành. Nếu nhập quận/huyện (ngăn cách bằng dấu phẩy), hệ thống dò tên quận/huyện trong địa chỉ khách ghi.</span>
             </label>
             <button type="button" className={`mt-2 ${actionClass}`}
               onClick={() => setDraft({ ...draft, areas: draft.areas.filter(a => a.province_id !== area.province_id) })}>Bỏ tỉnh/thành phố này</button>

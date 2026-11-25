@@ -22,6 +22,14 @@ async def enforce_rate_limit(*, key: str, limit: int, window_seconds: int) -> No
         )
 
 
+async def release_rate_limit(*, key: str) -> None:
+    current = await redis_cache.get(key)
+    if current is None or int(current) <= 0:
+        return
+    if await redis_cache.decr(key) < 0:
+        await redis_cache.delete(key)
+
+
 def client_ip(request: Request) -> str:
     peer = request.client.host if request.client else "unknown"
     try:

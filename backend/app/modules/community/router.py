@@ -13,7 +13,7 @@ from app.core.deps import get_current_user, get_current_user_optional
 from app.models.community import AdoptionRequest, CommunityNotification
 from app.models.user import User
 from app.modules.community import schemas, service, upload_service
-from app.modules.community.guards import limit, verify_turnstile
+from app.modules.community.guards import limit, release, verify_turnstile
 from app.modules.community.locations import CATALOG
 
 router = APIRouter(prefix="/api/v1/community", tags=["community"])
@@ -83,7 +83,12 @@ async def create_post(
     session: AsyncSession = Depends(get_db),
 ):
     await limit(request, user.id, "post", 3)
-    post = await service.create_post(session, user.id, body, idempotency_key)
+    try:
+        post = await service.create_post(session, user.id, body, idempotency_key)
+    except HTTPException as exc:
+        if 400 <= exc.status_code < 500 and exc.status_code != 429:
+            await release(request, user.id, "post")
+        raise
     await session.commit()
     return post
 

@@ -6,7 +6,12 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
 from app.core.config import get_settings
-from app.core.rate_limit import client_ip, enforce_rate_limit, rate_limit_allowlisted
+from app.core.rate_limit import (
+    client_ip,
+    enforce_rate_limit,
+    rate_limit_allowlisted,
+    release_rate_limit,
+)
 
 
 class CommunityMiddleware(BaseHTTPMiddleware):
@@ -37,6 +42,13 @@ async def limit(request: Request, user_id, action, count, seconds=3600):
         limit=max(count * 3, 10),
         window_seconds=seconds,
     )
+
+
+async def release(request: Request, user_id, action):
+    if rate_limit_allowlisted(request):
+        return
+    await release_rate_limit(key=f"community:{action}:user:{user_id}")
+    await release_rate_limit(key=f"community:{action}:ip:{client_ip(request)}")
 
 
 async def verify_turnstile(request: Request):

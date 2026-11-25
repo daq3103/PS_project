@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
@@ -169,6 +170,25 @@ class CommunityFeedQs(BaseModel):
         return self
 
 
+_PHONE_RE = re.compile(r"^\+?[0-9]{9,15}$")
+
+
+def _normalize_phone(value: object, *, error: str, allow_empty: bool = False):
+    if value is None or not isinstance(value, str):
+        return value
+    stripped = value.strip()
+    if not stripped:
+        if allow_empty:
+            return None
+        raise ValueError(error)
+    if len(stripped) > 64:
+        raise ValueError(error)
+    normalized = re.sub(r"[ .-]", "", stripped)
+    if not _PHONE_RE.fullmatch(normalized):
+        raise ValueError(error)
+    return normalized
+
+
 class CommunityPostCreateIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     post_type: POST_TYPE
@@ -193,6 +213,16 @@ class CommunityPostCreateIn(BaseModel):
     image_upload_ids: list[UUID] = Field(default_factory=list, max_length=5)
     adoption_meta: AdoptionMeta = Field(default_factory=AdoptionMeta)
     turnstile_token: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("contact_phone", mode="before")
+    @classmethod
+    def valid_contact_phone(cls, value):
+        return _normalize_phone(value, error="Số điện thoại không hợp lệ")
+
+    @field_validator("contact_zalo", mode="before")
+    @classmethod
+    def valid_contact_zalo(cls, value):
+        return _normalize_phone(value, error="Số Zalo không hợp lệ", allow_empty=True)
 
     @model_validator(mode="after")
     def validate_post(self):
@@ -257,6 +287,16 @@ class CommunityPostUpdateIn(BaseModel):
     image_upload_ids: list[UUID] | None = Field(default=None, max_length=5)
     version: int = Field(ge=0)
     adoption_meta: AdoptionMeta | None = None
+
+    @field_validator("contact_phone", mode="before")
+    @classmethod
+    def valid_contact_phone(cls, value):
+        return _normalize_phone(value, error="Số điện thoại không hợp lệ")
+
+    @field_validator("contact_zalo", mode="before")
+    @classmethod
+    def valid_contact_zalo(cls, value):
+        return _normalize_phone(value, error="Số Zalo không hợp lệ", allow_empty=True)
 
     @model_validator(mode="after")
     def required_values(self):

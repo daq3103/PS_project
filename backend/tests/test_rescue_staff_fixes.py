@@ -289,7 +289,7 @@ async def test_create_adoption_request_notifies_all_reviewer_staff_and_dedupes_a
         assert msg == 'Hồ sơ nhận nuôi mới cho "Bé Mận tại Hà Nội" từ Nguyễn Văn Minh'
         assert href == "/admin/community/adoptions"
 
-    tg_mock.assert_awaited_once_with("Bé Mận tại Hà Nội", "Nguyễn Văn Minh")
+    tg_mock.assert_not_awaited()  # Telegram tắt cho hồ sơ nhận nuôi
     assert row.status == "pending"
 
 

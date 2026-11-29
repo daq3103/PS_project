@@ -625,9 +625,7 @@ async def create_adoption_request(session, post_id, user_id, data, key):
             "/admin/community/adoptions",
             f"adoption:{row.id}:new:{recipient_id}",
         )
-    from app.worker.enqueue import enqueue_adoption_telegram_notification
-
-    await enqueue_adoption_telegram_notification(post.title, row.applicant_name)
+    # Chủ shop chọn chỉ báo trong admin: không gửi Telegram cho hồ sơ nhận nuôi.
     return row
 
 

@@ -112,12 +112,6 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
     .sort((a, b) => Number(b.slug === "doi-tra") - Number(a.slug === "doi-tra"));
   const relatedProducts = related.filter((p) => p.id !== product.id).slice(0, 4);
 
-  const activeVariants = product.variants.filter((v) => v.is_active);
-  const weights = activeVariants.map((v) => v.weight_grams ?? 0).filter((w) => w > 0);
-  const minWeight = weights.length ? Math.min(...weights) : 0;
-  const maxWeight = weights.length ? Math.max(...weights) : 0;
-
-  const dimensions = activeVariants.map(v => [v.length_cm, v.width_cm, v.height_cm].filter(Boolean).join("×")).filter(Boolean).join(", ");
   return (
     <article className="grid items-start gap-8 pb-24 md:grid-cols-2 md:pb-0">
       {structuredData && <script type="application/ld+json" dangerouslySetInnerHTML={{__html: JSON.stringify(structuredData).replace(/</g, "\\u003c")}} />}
@@ -175,17 +169,11 @@ export default async function ProductPage({ params }: { params: Promise<{ produc
           </p>
         )}
 
-        <div className="mt-8 space-y-4 border-t border-line pt-6 text-sm">
-          <InfoRow label="Mã sản phẩm" value={product.slug} />
-          {minWeight > 0 && (
-            <InfoRow
-              label="Khối lượng"
-              value={minWeight === maxWeight ? `${minWeight} g` : `${minWeight}-${maxWeight} g`}
-            />
-          )}
-          {dimensions && <InfoRow label="Kích cỡ" value={dimensions} />}
-          {product.life_stage ? <InfoRow label="Giai đoạn" value={product.life_stage} /> : null}
-        </div>
+        {product.life_stage ? (
+          <div className="mt-8 space-y-4 border-t border-line pt-6 text-sm">
+            <InfoRow label="Giai đoạn" value={product.life_stage} />
+          </div>
+        ) : null}
 
       </div>
 

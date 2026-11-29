@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from uuid import UUID
 
@@ -51,3 +52,25 @@ async def enqueue_create_shipment(
         package_count,
         total_weight_grams,
     )
+
+
+async def enqueue_adoption_telegram_notification(
+    post_title: str, applicant_name: str
+) -> bool:
+    from app.worker.order_notifications import is_telegram_configured
+
+    if not is_telegram_configured():
+        return False
+    try:
+        await asyncio.wait_for(
+            enqueue_after_commit(
+                "notify_adoption_application_telegram", post_title, applicant_name
+            ),
+            timeout=2.0,
+        )
+        return True
+    except Exception as exc:
+        logging.getLogger(__name__).warning(
+            "Adoption Telegram enqueue failed: %s", type(exc).__name__
+        )
+        return False

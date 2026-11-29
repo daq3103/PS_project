@@ -972,6 +972,7 @@ export const api = {
   myAdoptionRequests: () => apiFetch<AdoptionRequestOut[]>("/api/v1/community/me/adoption-requests", { cache: "no-store" }),
   withdrawAdoption: (id: string) => apiFetch<AdoptionRequestOut>(`/api/v1/community/adoption-requests/${id}/withdraw`, { method: "POST", cache: "no-store" }),
   adminAdoptionRequests: (status = "", offset = 0) => apiFetch<AdoptionRequestAdminOut[]>(`/api/v1/admin/community/adoption-requests?offset=${offset}${status ? `&status=${status}` : ""}`, { cache: "no-store" }),
+  adminPendingAdoptionCount: () => apiFetch<{ pending: number }>("/api/v1/admin/community/adoption-requests/pending-count", { cache: "no-store" }),
   adminAdoptionAction: (id: string, action: "contact" | "approve" | "reject" | "complete", reason?: string, admin_note?: string) => apiFetch<AdoptionRequestAdminOut>(`/api/v1/admin/community/adoption-requests/${id}/action`, { method: "POST", body: JSON.stringify({ action, reason, admin_note }), cache: "no-store" }),
   adminCommunityPost: (id: string) => apiFetch<CommunityPostAdminOut>(`/api/v1/admin/community/posts/${id}`, { cache: "no-store" }),
   adminUpdateCommunityPost: (id: string, body: CommunityPostUpdateIn) => apiFetch<CommunityPostAdminOut>(`/api/v1/admin/community/posts/${id}`, { method: "PATCH", body: JSON.stringify(body), cache: "no-store" }),

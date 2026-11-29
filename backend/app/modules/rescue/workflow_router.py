@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.deps import get_current_user, has_staff_permission
-from app.models.community import AdoptionRequest
+from app.models.community import AdoptionRequest, CommunityPost
 from app.models.rescue import (
     RescueAnimal,
     RescueEpisode,
@@ -158,6 +158,20 @@ async def coordination(user: User = Depends(manage), db: AsyncSession = Depends(
         )
     ).all()
     result["support_threads"] = [{"id": ident, "name": name} for ident, name in threads]
+    app_rows = (
+        await db.execute(
+            select(
+                AdoptionRequest,
+                CommunityPost.title,
+                CommunityPost.slug,
+                RescueAnimal.id,
+            )
+            .join(CommunityPost, CommunityPost.id == AdoptionRequest.post_id)
+            .outerjoin(RescueAnimal, RescueAnimal.post_id == AdoptionRequest.post_id)
+            .order_by(AdoptionRequest.created_at.desc())
+            .limit(200)
+        )
+    ).all()
     result["applications"] = [
         {
             "id": a.id,
@@ -165,12 +179,11 @@ async def coordination(user: User = Depends(manage), db: AsyncSession = Depends(
             "name": a.applicant_name,
             "status": a.status,
             "post_id": a.post_id,
+            "post_title": post_title,
+            "post_slug": post_slug,
+            "animal_id": linked_animal_id,
         }
-        for a in (
-            await db.scalars(
-                select(AdoptionRequest).order_by(AdoptionRequest.created_at.desc()).limit(200)
-            )
-        ).all()
+        for a, post_title, post_slug, linked_animal_id in app_rows
     ]
     result["staff"] = [
         {"id": u.id, "name": u.full_name}

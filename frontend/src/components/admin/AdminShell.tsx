@@ -21,6 +21,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingOrders, setPendingOrders] = useState(0);
+  const [pendingAdoptions, setPendingAdoptions] = useState(0);
 
   useEffect(() => {
     setLoading(true);
@@ -53,16 +54,25 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const groups = adminGroups(user?.role, user?.staff_permissions);
   const canViewOrders = groups.some(group => group.links.some(link => link.href === "/admin/orders"));
+  const canViewAdoptions = groups.some(group => group.links.some(link => link.href === "/admin/community/adoptions"));
   useVisiblePolling(user?.id ?? "", canViewOrders, 15000, async isCurrent => {
     const result = await api.adminPendingOrderCount();
     if (isCurrent()) setPendingOrders(result.pending_orders);
+  });
+  useVisiblePolling(user?.id ?? "", canViewAdoptions, 60000, async isCurrent => {
+    try {
+      const result = await api.adminPendingAdoptionCount();
+      if (isCurrent()) setPendingAdoptions(result.pending > 0 ? result.pending : 0);
+    } catch {
+      if (isCurrent()) setPendingAdoptions(0);
+    }
   });
   const activeHref = activeAdminHref(pathname, ADMIN_GROUPS);
   const canViewPage = groups.some(group => group.links.some(link => link.href === activeHref));
   if (!loading && user && !groups.length) {
     return <main className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Bạn không có quyền truy cập quản trị.</h1><Link href="/account" className="mt-4 inline-block underline">Về tài khoản của tôi</Link></main>;
   }
-  const navigation = groups.map(group => <details key={`${group.label}:${pathname}`} open={group.label === "Điều hành" || group.links.some(link => link.href === activeHref)} className="group mb-2 rounded-xl border border-transparent open:border-line open:bg-paper" >
+  const navigation = groups.map(group => <details key={`${group.label}:${pathname}`} open={group.label === "Điều hành" || group.links.some(link => link.href === activeHref) || (pendingAdoptions > 0 && group.links.some(link => link.href === "/admin/community/adoptions"))} className="group mb-2 rounded-xl border border-transparent open:border-line open:bg-paper" >
     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-forest hover:bg-forest/5 [&::-webkit-details-marker]:hidden"><span>{group.label}</span><span aria-hidden="true" className="text-xs transition group-open:rotate-180">⌄</span></summary>
     <ul className="space-y-1 px-1 pb-2">{group.links.map(item => {
       const active = activeHref === item.href;
@@ -72,6 +82,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         {item.href === "/admin/orders" && pendingOrders > 0 && (
           <span className="ml-2 rounded-full bg-honey px-2 py-0.5 text-xs font-semibold text-ink"
             aria-label={`${pendingOrders} đơn đang chờ`}>{pendingOrders}</span>
+        )}
+        {item.href === "/admin/community/adoptions" && pendingAdoptions > 0 && (
+          <span className="ml-2 rounded-full bg-danger px-2 py-0.5 text-xs font-semibold text-white"
+            aria-label={`${pendingAdoptions} hồ sơ nhận nuôi chờ xem xét`}>{pendingAdoptions}</span>
         )}
       </Link></li>;
     })}</ul>

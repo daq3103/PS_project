@@ -151,10 +151,12 @@ async def create_appointment(db, user, body):
     if body.application_id:
         app = await application(db, body.application_id, user)
         animal = await db.get(RescueAnimal, body.animal_id)
-        if (
-            app.user_id != body.participant_id
-            or app.post_id != animal.post_id
-            or app.status not in ("pending", "contacted", "approved")
+        if animal and animal.post_id and animal.post_id != app.post_id:
+            svc.fail("Bé không khớp với hồ sơ nhận nuôi", status=422)
+        if app.user_id != body.participant_id or app.status not in (
+            "pending",
+            "contacted",
+            "approved",
         ):
             svc.fail("Hồ sơ nhận nuôi không khớp lịch hẹn.", status=422)
     await calendar_free(db, body.organizer_id, body.starts_at, body.ends_at)

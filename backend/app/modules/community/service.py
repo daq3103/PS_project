@@ -13,6 +13,7 @@ from sqlalchemy import and_, case, func, or_, select, text, tuple_
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import selectinload
 
+from app.core.deps import STAFF_ROLES, has_staff_permission
 from app.models.community import (
     AdoptionRequest,
     CommunityAuditLog,
@@ -23,6 +24,7 @@ from app.models.community import (
     CommunityReport,
     CommunityUpload,
 )
+from app.models.user import User
 from app.modules.community import schemas
 from app.modules.community.pet_traits import (
     ACCENTED,
@@ -44,6 +46,14 @@ def now():
 
 def fail(message: str, code=409):
     raise HTTPException(code, message)
+
+
+def can_self_publish(user: User | None) -> bool:
+    if not user or not getattr(user, "is_active", True):
+        return False
+    return has_staff_permission(user, "rescue_manage") or has_staff_permission(
+        user, "customer_support"
+    )
 
 
 def image_options():
@@ -172,18 +182,21 @@ async def create_post(session, user_id, data, key, *, adoption=False):
     if previous:
         return await owner_post(session, previous.resource_id, user_id)
     uploads = await validate_uploads(session, data.image_upload_ids, user_id)
+    author = await session.get(User, user_id) if hasattr(session, "get") else None
+    auto_approve = adoption or can_self_publish(author)
+    moment = now()
     post = CommunityPost(
         **validated_post_values(data),
         id=uuid.uuid4(),
         author_user_id=user_id,
         slug=f"{slugify(data.title, max_length=80)}-{uuid.uuid4().hex[:12]}",
         images=[],
-        moderation_status="approved" if adoption else "pending",
+        moderation_status="approved" if auto_approve else "pending",
         lifecycle_status="open",
-        expires_at=now() + POST_TTL,
+        expires_at=moment + POST_TTL,
         version=0,
-        moderated_by=user_id if adoption else None,
-        moderated_at=now() if adoption else None,
+        moderated_by=user_id if auto_approve else None,
+        moderated_at=moment if auto_approve else None,
     )
     session.add(post)
     await session.flush()
@@ -228,13 +241,21 @@ async def update_post(session, post, user_id, data):
             ),
         )
     old = post.moderation_status
-    post.moderation_status = "pending"
-    post.moderation_reason = None
-    post.moderated_at = None
-    post.moderated_by = None
+    editor = await session.get(User, user_id) if hasattr(session, "get") else None
+    moment = now()
+    if can_self_publish(editor):
+        post.moderation_status = "approved"
+        post.moderation_reason = None
+        post.moderated_by = user_id
+        post.moderated_at = moment
+    else:
+        post.moderation_status = "pending"
+        post.moderation_reason = None
+        post.moderated_at = None
+        post.moderated_by = None
     post.version += 1
-    post.updated_at = now()
-    await audit(session, post, user_id, "edit", old, "pending")
+    post.updated_at = moment
+    await audit(session, post, user_id, "edit", old, post.moderation_status)
     await session.flush()
     return post
 
@@ -388,9 +409,19 @@ async def transition_lifecycle(session, post, action, actor_id, reason, version=
             fail("Bé đã được bàn giao; không thể mở lại")
         if old == "open" and post.expires_at > now() + timedelta(days=3):
             fail("Chỉ xác nhận lại trong 3 ngày trước khi hết hạn")
+        actor = await session.get(User, actor_id) if hasattr(session, "get") else None
+        moment = now()
         post.lifecycle_status = "open"
-        post.moderation_status = "pending"
-        post.expires_at = now() + POST_TTL
+        if can_self_publish(actor):
+            post.moderation_status = "approved"
+            post.moderation_reason = None
+            post.moderated_by = actor_id
+            post.moderated_at = moment
+        else:
+            post.moderation_status = "pending"
+            post.moderated_at = None
+            post.moderated_by = None
+        post.expires_at = moment + POST_TTL
         post.resolved_at = None
         post.resolution_note = None
     else:
@@ -561,13 +592,42 @@ async def create_adoption_request(session, post_id, user_id, data, key):
         await consent(session, user_id, row.id, "adoption", True)
     save_receipt(session, user_id, "adoption", key, digest, row.id)
     await audit(session, post, user_id, "adoption_create", new="pending", request_id=row.id)
-    await notify(
-        session,
-        post.author_user_id,
-        "Có hồ sơ nhận nuôi mới cần xem xét.",
-        "/admin/community/adoptions",
-        f"adoption:{row.id}:new",
+    staff_rows = (
+        (
+            await session.scalars(
+                select(User).where(
+                    User.is_active.is_(True),
+                    User.role.in_(tuple(STAFF_ROLES)),
+                )
+            )
+        ).all()
+        if hasattr(session, "scalars")
+        else []
     )
+    recipients = list(
+        dict.fromkeys(
+            [
+                post.author_user_id,
+                *(
+                    u.id
+                    for u in staff_rows
+                    if getattr(u, "is_active", True) and can_self_publish(u)
+                ),
+            ]
+        )
+    )
+    notif_message = f'Hồ sơ nhận nuôi mới cho "{post.title}" từ {row.applicant_name}'[:300]
+    for recipient_id in recipients:
+        await notify(
+            session,
+            recipient_id,
+            notif_message,
+            "/admin/community/adoptions",
+            f"adoption:{row.id}:new:{recipient_id}",
+        )
+    from app.worker.enqueue import enqueue_adoption_telegram_notification
+
+    await enqueue_adoption_telegram_notification(post.title, row.applicant_name)
     return row
 
 

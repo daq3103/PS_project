@@ -64,6 +64,12 @@ export function VariantStockBox({
   const [comboErrors, setComboErrors] = useState<Record<string, string>>({});
   const comboInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
+  const optionsAreaRef = useRef<HTMLDivElement | null>(null);
+  const inPageBuyRef = useRef<HTMLDivElement | null>(null);
+  const [inPageBuyVisible, setInPageBuyVisible] = useState(true);
+  const [stickySuppressed, setStickySuppressed] = useState(false);
+  const suppressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const printComponents = useMemo(
     () => (isCombo ? comboComponents.filter((c) => c.requires_print_text) : []),
     [isCombo, comboComponents],
@@ -119,9 +125,60 @@ export function VariantStockBox({
     current && current.cached_available_qty > 0 && current.cached_available_qty <= threshold,
   );
 
+  useEffect(() => {
+    const target = inPageBuyRef.current;
+    if (!target) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setInPageBuyVisible(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const intersecting = entry.isIntersecting;
+        setInPageBuyVisible(intersecting);
+        if (intersecting) {
+          setStickySuppressed(false);
+          if (suppressTimerRef.current) {
+            clearTimeout(suppressTimerRef.current);
+            suppressTimerRef.current = null;
+          }
+        }
+      },
+      { threshold: 0 },
+    );
+    observer.observe(target);
+    return () => {
+      observer.disconnect();
+      if (suppressTimerRef.current) {
+        clearTimeout(suppressTimerRef.current);
+        suppressTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  function preferredScrollBehavior(): ScrollBehavior {
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return "auto";
+    }
+    return "smooth";
+  }
+
+  function scrollToElement(
+    el: HTMLElement | null | undefined,
+    block: ScrollLogicalPosition = "center",
+  ) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: preferredScrollBehavior(), block });
+  }
+
   function focusInput(el: HTMLInputElement | null | undefined) {
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollToElement(el, "center");
     el.focus({ preventScroll: true });
   }
 
@@ -181,6 +238,41 @@ export function VariantStockBox({
     resolvePrintPayload,
   });
 
+  function handleStickyAction() {
+    setStickySuppressed(true);
+    if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current);
+    suppressTimerRef.current = setTimeout(() => {
+      suppressTimerRef.current = null;
+      const el = inPageBuyRef.current;
+      if (el && typeof window !== "undefined") {
+        const rect = el.getBoundingClientRect();
+        setInPageBuyVisible(rect.bottom > 0 && rect.top < window.innerHeight);
+      }
+      setStickySuppressed(false);
+    }, 750);
+
+    const needsPrint = (!isCombo && requiresPrintText) || (isCombo && printComponents.length > 0);
+    if (needsPrint) {
+      const check = resolvePrintPayload();
+      if (!check.ok) {
+        return;
+      }
+    }
+
+    const area = optionsAreaRef.current;
+    const buyBlock = inPageBuyRef.current;
+    if (
+      area &&
+      typeof window !== "undefined" &&
+      area.getBoundingClientRect().height <= window.innerHeight * 0.85
+    ) {
+      scrollToElement(area, "center");
+    } else {
+      scrollToElement(buyBlock ?? area, "center");
+    }
+  }
+
+  const showStickyBar = !inPageBuyVisible && !stickySuppressed;
   const singleMaxLen = Math.max(1, Math.min(100, printTextMaxLength || 30));
 
   return (
@@ -252,152 +344,157 @@ export function VariantStockBox({
           </div>
         )}
 
-        {!isCombo && (
-          <div>
-            <p className="text-sm font-medium text-ink">Chọn loại</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {activeRows.map((r) => (
+        <div ref={optionsAreaRef} className="space-y-4">
+          {!isCombo && (
+            <div>
+              <p className="text-sm font-medium text-ink">Chọn loại</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {activeRows.map((r) => (
+                  <button
+                    key={r.variant_id}
+                    type="button"
+                    onClick={() => setSelected(r.variant_id)}
+                    className={`rounded-full border px-4 py-2 text-sm transition duration-200 ${
+                      current?.variant_id === r.variant_id
+                        ? "border-forest bg-forest text-white"
+                        : "border-line bg-paper text-ink hover:-translate-y-0.5 hover:border-forest/40 hover:bg-moss/5"
+                    }`}
+                    aria-pressed={current?.variant_id === r.variant_id}
+                  >
+                    {r.title.toLocaleLowerCase("vi-VN").includes(r.unit.toLocaleLowerCase("vi-VN"))
+                      ? r.title
+                      : `${r.title} · ${r.unit}`}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!isCombo && requiresPrintText && (
+            <div>
+              <div className="flex items-baseline justify-between gap-2">
+                <label htmlFor={`${baseInputId}-single`} className="text-sm font-medium text-ink">
+                  Nội dung cần in
+                </label>
+                <span className="text-xs text-ink-muted">
+                  {singlePrintText.length}/{singleMaxLen}
+                </span>
+              </div>
+              <input
+                id={`${baseInputId}-single`}
+                ref={singleInputRef}
+                type="text"
+                required
+                maxLength={singleMaxLen}
+                placeholder="VD: Mướp - 0912xxxxxx"
+                value={singlePrintText}
+                aria-invalid={Boolean(singlePrintError)}
+                onChange={(e) => {
+                  setSinglePrintText(e.target.value);
+                  if (singlePrintError) setSinglePrintError("");
+                }}
+                className={`mt-1.5 w-full rounded-lg border bg-paper px-3 py-2 text-sm outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/15 ${
+                  singlePrintError ? "border-danger" : "border-line"
+                }`}
+              />
+              {singlePrintError && (
+                <p role="alert" className="mt-1 text-xs text-danger">
+                  {singlePrintError}
+                </p>
+              )}
+              <p className="mt-1 text-xs text-ink-muted">
+                Hàng in theo yêu cầu không đổi trả, trừ lỗi từ shop.
+              </p>
+            </div>
+          )}
+
+          {isCombo && printComponents.length > 0 && (
+            <div className="space-y-3">
+              {printComponents.map((comp) => {
+                const inputId = `${baseInputId}-${comp.component_id}`;
+                const label =
+                  printComponents.length === 1
+                    ? "Nội dung cần in"
+                    : `Nội dung cần in cho ${componentDisplayName(comp, duplicatePrintNames)}`;
+                const maxLen = Math.max(1, Math.min(100, comp.print_text_max_length || 30));
+                const val = comboTexts[comp.component_id] ?? "";
+                const err = comboErrors[comp.component_id] ?? "";
+                return (
+                  <div key={comp.component_id}>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <label htmlFor={inputId} className="text-sm font-medium text-ink">
+                        {label}
+                      </label>
+                      <span className="text-xs text-ink-muted">
+                        {val.length}/{maxLen}
+                      </span>
+                    </div>
+                    <input
+                      id={inputId}
+                      ref={(el) => {
+                        comboInputRefs.current[comp.component_id] = el;
+                      }}
+                      type="text"
+                      required
+                      maxLength={maxLen}
+                      placeholder="VD: Mướp - 0912xxxxxx"
+                      value={val}
+                      aria-invalid={Boolean(err)}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        setComboTexts((prev) => ({ ...prev, [comp.component_id]: nextVal }));
+                        if (err) {
+                          setComboErrors((prev) => ({ ...prev, [comp.component_id]: "" }));
+                        }
+                      }}
+                      className={`mt-1.5 w-full rounded-lg border bg-paper px-3 py-2 text-sm outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/15 ${
+                        err ? "border-danger" : "border-line"
+                      }`}
+                    />
+                    {err && (
+                      <p role="alert" className="mt-1 text-xs text-danger">
+                        {err}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+              <p className="text-xs text-ink-muted">
+                Hàng in theo yêu cầu không đổi trả, trừ lỗi từ shop.
+              </p>
+            </div>
+          )}
+
+          <div ref={inPageBuyRef}>
+            {current &&
+              (current.cached_available_qty > 0 ? (
+                <AddToCartButton
+                  productSlug={productSlug}
+                  variantId={current.variant_id}
+                  availableQty={current.cached_available_qty}
+                  unit={isCombo ? "combo" : current.unit}
+                  purchase={purchase}
+                />
+              ) : (
                 <button
-                  key={r.variant_id}
                   type="button"
-                  onClick={() => setSelected(r.variant_id)}
-                  className={`rounded-full border px-4 py-2 text-sm transition duration-200 ${
-                    current?.variant_id === r.variant_id
-                      ? "border-forest bg-forest text-white"
-                      : "border-line bg-paper text-ink hover:-translate-y-0.5 hover:border-forest/40 hover:bg-moss/5"
-                  }`}
-                  aria-pressed={current?.variant_id === r.variant_id}
+                  disabled
+                  className="min-h-11 w-full cursor-not-allowed rounded-full bg-line/70 px-4 py-2.5 text-sm font-semibold text-ink-muted"
                 >
-                  {r.title.toLocaleLowerCase("vi-VN").includes(r.unit.toLocaleLowerCase("vi-VN"))
-                    ? r.title
-                    : `${r.title} · ${r.unit}`}
+                  Hết hàng
                 </button>
               ))}
-            </div>
           </div>
-        )}
-
-        {!isCombo && requiresPrintText && (
-          <div>
-            <div className="flex items-baseline justify-between gap-2">
-              <label htmlFor={`${baseInputId}-single`} className="text-sm font-medium text-ink">
-                Nội dung cần in
-              </label>
-              <span className="text-xs text-ink-muted">
-                {singlePrintText.length}/{singleMaxLen}
-              </span>
-            </div>
-            <input
-              id={`${baseInputId}-single`}
-              ref={singleInputRef}
-              type="text"
-              required
-              maxLength={singleMaxLen}
-              placeholder="VD: Mướp - 0912xxxxxx"
-              value={singlePrintText}
-              aria-invalid={Boolean(singlePrintError)}
-              onChange={(e) => {
-                setSinglePrintText(e.target.value);
-                if (singlePrintError) setSinglePrintError("");
-              }}
-              className={`mt-1.5 w-full rounded-lg border bg-paper px-3 py-2 text-sm outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/15 ${
-                singlePrintError ? "border-danger" : "border-line"
-              }`}
-            />
-            {singlePrintError && (
-              <p role="alert" className="mt-1 text-xs text-danger">
-                {singlePrintError}
-              </p>
-            )}
-            <p className="mt-1 text-xs text-ink-muted">
-              Hàng in theo yêu cầu không đổi trả, trừ lỗi từ shop.
-            </p>
-          </div>
-        )}
-
-        {isCombo && printComponents.length > 0 && (
-          <div className="space-y-3">
-            {printComponents.map((comp) => {
-              const inputId = `${baseInputId}-${comp.component_id}`;
-              const label =
-                printComponents.length === 1
-                  ? "Nội dung cần in"
-                  : `Nội dung cần in cho ${componentDisplayName(comp, duplicatePrintNames)}`;
-              const maxLen = Math.max(1, Math.min(100, comp.print_text_max_length || 30));
-              const val = comboTexts[comp.component_id] ?? "";
-              const err = comboErrors[comp.component_id] ?? "";
-              return (
-                <div key={comp.component_id}>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <label htmlFor={inputId} className="text-sm font-medium text-ink">
-                      {label}
-                    </label>
-                    <span className="text-xs text-ink-muted">
-                      {val.length}/{maxLen}
-                    </span>
-                  </div>
-                  <input
-                    id={inputId}
-                    ref={(el) => {
-                      comboInputRefs.current[comp.component_id] = el;
-                    }}
-                    type="text"
-                    required
-                    maxLength={maxLen}
-                    placeholder="VD: Mướp - 0912xxxxxx"
-                    value={val}
-                    aria-invalid={Boolean(err)}
-                    onChange={(e) => {
-                      const nextVal = e.target.value;
-                      setComboTexts((prev) => ({ ...prev, [comp.component_id]: nextVal }));
-                      if (err) {
-                        setComboErrors((prev) => ({ ...prev, [comp.component_id]: "" }));
-                      }
-                    }}
-                    className={`mt-1.5 w-full rounded-lg border bg-paper px-3 py-2 text-sm outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/15 ${
-                      err ? "border-danger" : "border-line"
-                    }`}
-                  />
-                  {err && (
-                    <p role="alert" className="mt-1 text-xs text-danger">
-                      {err}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-            <p className="text-xs text-ink-muted">
-              Hàng in theo yêu cầu không đổi trả, trừ lỗi từ shop.
-            </p>
-          </div>
-        )}
-
-        {current &&
-          (current.cached_available_qty > 0 ? (
-            <AddToCartButton
-              productSlug={productSlug}
-              variantId={current.variant_id}
-              availableQty={current.cached_available_qty}
-              unit={isCombo ? "combo" : current.unit}
-              purchase={purchase}
-            />
-          ) : (
-            <button
-              type="button"
-              disabled
-              className="min-h-11 w-full cursor-not-allowed rounded-full bg-line/70 px-4 py-2.5 text-sm font-semibold text-ink-muted"
-            >
-              Hết hàng
-            </button>
-          ))}
+        </div>
       </div>
 
       <MobileStickyBuyBar
+        visible={showStickyBar}
         variant={current}
         quantity={purchase.valid ? purchase.chosen : 1}
         loading={purchase.state === "loading"}
-        onAddToCart={() => void purchase.submit(false)}
-        onBuyNow={() => void purchase.submit(true)}
+        onAddToCart={handleStickyAction}
+        onBuyNow={handleStickyAction}
       />
     </>
   );

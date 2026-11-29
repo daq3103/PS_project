@@ -14,12 +14,14 @@ type StickyVariant = {
 };
 
 export function MobileStickyBuyBar({
+  visible = true,
   variant,
   quantity,
   loading,
   onAddToCart,
   onBuyNow,
 }: {
+  visible?: boolean;
   variant: StickyVariant | undefined;
   quantity: number;
   loading: boolean;
@@ -29,9 +31,16 @@ export function MobileStickyBuyBar({
   const barRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = barRef.current;
-    if (!el) return;
     const root = document.documentElement;
+    if (!visible) {
+      root.style.removeProperty("--sticky-buy-offset");
+      return;
+    }
+    const el = barRef.current;
+    if (!el) {
+      root.style.removeProperty("--sticky-buy-offset");
+      return;
+    }
 
     const updateOffset = () => {
       const isMobile = window.matchMedia("(max-width: 767.98px)").matches;
@@ -53,7 +62,9 @@ export function MobileStickyBuyBar({
       window.removeEventListener("resize", updateOffset);
       root.style.removeProperty("--sticky-buy-offset");
     };
-  }, [variant?.variant_id]);
+  }, [visible, variant?.variant_id]);
+
+  if (!visible) return null;
 
   const sale = variant ? saleInfo(variant.price, variant.compare_at_price) : null;
   const inStock = Boolean(variant && variant.cached_available_qty > 0);

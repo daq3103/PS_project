@@ -178,6 +178,29 @@ async def notify_shop_order(ctx: dict, order_id: str, event: str, channel: str) 
     return {"status": "sent"}
 
 
+def is_telegram_configured(settings=None) -> bool:
+    s = settings or get_settings()
+    return bool(s.telegram_bot_token.get_secret_value().strip() and s.telegram_chat_id.strip())
+
+
+async def notify_adoption_application_telegram(
+    ctx: dict | None, post_title: str, applicant_name: str
+) -> dict:
+    settings = get_settings()
+    if not is_telegram_configured(settings):
+        return {"status": "not_configured"}
+    site = settings.app_public_url.strip().rstrip("/")
+    message = (
+        f"Hồ sơ nhận nuôi mới: {post_title} – {applicant_name}. Xem: {site}/admin/community/adoptions"
+    )
+    try:
+        await _send_telegram(settings, message)
+    except Exception as exc:
+        logger.warning("Adoption Telegram notification failed: %s", type(exc).__name__)
+        return {"status": "failed"}
+    return {"status": "sent"}
+
+
 async def _send_mail(email: str, payload: dict, provider: str, delivery_key: str) -> None:
     try:
         await _deliver_email(email, payload, provider=provider, delivery_key=delivery_key)

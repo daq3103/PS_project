@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { api, type CommunityPostAdminOut, type CommunityAuditOut, type PetOptions } from "@/lib/api-client";
+import { useVisiblePolling } from "@/lib/use-visible-polling";
 import { PetDetailsView } from "@/components/community/PetDetailsView";
 import { PhotoGallery } from "@/components/community/PhotoGallery";
 import { CommunityAdminNav } from "@/components/community/AdminNav";
@@ -48,8 +49,18 @@ export default function AdminCommunityPage() {
   const [petOptions, setPetOptions] = useState<PetOptions | null>(null);
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [pendingAdoptions, setPendingAdoptions] = useState(0);
   const { confirm, dialog } = useConfirm();
   const requestId = useRef(0);
+
+  useVisiblePolling("community-pending-adoptions", true, 60000, async (isCurrent) => {
+    try {
+      const res = await api.adminPendingAdoptionCount();
+      if (isCurrent()) setPendingAdoptions(res.pending > 0 ? res.pending : 0);
+    } catch {
+      if (isCurrent()) setPendingAdoptions(0);
+    }
+  });
 
   const load = useCallback(async () => {
     const currentRequest = ++requestId.current;
@@ -184,6 +195,20 @@ export default function AdminCommunityPage() {
   return (
     <div className="space-y-4">
       <CommunityAdminNav />
+      {pendingAdoptions > 0 && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-2.5 text-sm text-ink"
+        >
+          <span>Có {pendingAdoptions} hồ sơ nhận nuôi chờ xem xét</span>
+          <Link
+            href="/admin/community/adoptions"
+            className="font-semibold text-danger hover:underline"
+          >
+            → Xem
+          </Link>
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <h1 className="font-display text-2xl text-forest">Trạm cứu hộ</h1>
       </div>

@@ -144,6 +144,19 @@ async def handle_report(
     return row
 
 
+@router.get("/adoption-requests/pending-count")
+async def pending_adoption_count(
+    _user: User = Depends(require_cskh_or_owner),
+    session: AsyncSession = Depends(get_db),
+):
+    count = await session.scalar(
+        select(func.count())
+        .select_from(AdoptionRequest)
+        .where(AdoptionRequest.status == "pending")
+    )
+    return {"pending": int(count or 0)}
+
+
 @router.get("/adoption-requests", response_model=list[schemas.AdoptionAdminOut])
 async def applications(
     status: schemas.ADOPTION_STATUS | None = None,

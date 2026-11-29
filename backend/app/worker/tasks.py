@@ -35,6 +35,7 @@ from app.worker.community_tasks import (
     maintain_community_posts,
 )
 from app.worker.order_notifications import (
+    notify_adoption_application_telegram,
     queue_cod_expiry_warnings,
     reservation_expiry_reason,
     send_order_confirmation_email,
@@ -354,6 +355,7 @@ class WorkerSettings:
         cleanup_community_data,
         revalidate_product_cache,
         send_order_confirmation_email,
+        notify_adoption_application_telegram,
         create_vietqr_payment_job,
         create_shipment_job,
         expire_pending_reservations,

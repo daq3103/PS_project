@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     payos_api_key: str = ""
     payos_checksum_key: str = ""
     shipping_base_fee: int = Field(default=25000, ge=0, le=10000000)
-    shipping_per_kg_fee: int = Field(default=5000, ge=0, le=1000000)
+    shipping_per_kg_fee: int = Field(default=0, ge=0, le=1000000)
 
     # Webhook secrets
     mock_vietqr_webhook_secret: str = ""

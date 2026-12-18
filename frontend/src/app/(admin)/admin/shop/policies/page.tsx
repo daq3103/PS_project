@@ -3,17 +3,20 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { PolicyMarkdown } from "@/components/PolicyMarkdown";
+import { useAdminUser } from "@/components/admin/AdminUserContext";
 import { api, ApiError, type AdminPolicy } from "@/lib/api-client";
 import { fieldMessages } from "@/lib/form-errors";
 
 const inputClass = "block w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink";
 
 export default function AdminPoliciesPage() {
+  const user = useAdminUser();
   const [pages, setPages] = useState<AdminPolicy[]>([]);
   const [selected, setSelected] = useState<string>();
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
+    if (user && user.role !== "owner") return;
     let active = true;
     api.adminPolicies().then(items => {
       if (active) {
@@ -24,7 +27,17 @@ export default function AdminPoliciesPage() {
       if (active) setLoadError(error instanceof Error ? error.message : "Không tải được danh sách chính sách.");
     });
     return () => { active = false; };
-  }, []);
+  }, [user]);
+
+  if (user && user.role !== "owner") {
+    return (
+      <div className="max-w-xl rounded-2xl border border-line bg-surface p-6">
+        <h1 className="font-display text-2xl text-forest">Chỉ quản trị viên mới chỉnh chính sách</h1>
+        <p className="mt-3 text-sm text-ink-muted">Tài khoản quản lý theo nhóm quyền không cần vào mục này trong công việc hằng ngày.</p>
+        <Link href="/admin/shop" className="mt-5 inline-block text-sm font-medium text-forest underline">Về tổng quan Shop</Link>
+      </div>
+    );
+  }
 
   const page = pages.find(item => item.slug === selected);
 

@@ -27,7 +27,6 @@ async def record_job(session, task: str, reference: str, payload: dict):
 async def dispatch_commerce_jobs(ctx: dict):
     from app.worker.order_notifications import notify_shop_order, send_order_status_email
     from app.worker.tasks import (
-        create_shipment_job,
         create_vietqr_payment_job,
         send_order_confirmation_email,
     )
@@ -35,7 +34,6 @@ async def dispatch_commerce_jobs(ctx: dict):
     handlers = {
         "create_vietqr_payment": create_vietqr_payment_job,
         "send_order_confirmation_email": send_order_confirmation_email,
-        "create_shipment": create_shipment_job,
         "notify_shop_order": notify_shop_order,
         "send_order_status_email": send_order_status_email,
     }

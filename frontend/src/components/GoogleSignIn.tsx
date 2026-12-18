@@ -21,7 +21,7 @@ export function GoogleSignIn({ link = false, onLinked }: { link?: boolean; onLin
       window.dispatchEvent(new Event("petshop:auth"));
       if (link) { onLinked?.(); return; }
       const next = new URLSearchParams(window.location.search).get("next");
-      window.location.assign(next?.startsWith("/") && !next.startsWith("//") ? next : user.role === "owner" && !user.totp_enabled ? "/admin/settings" : user.role === "owner" || user.staff_permissions?.length ? "/admin" : "/account");
+      window.location.assign(next?.startsWith("/") && !next.startsWith("//") ? next : user.role === "owner" && !user.totp_enabled ? "/admin/settings" : user.role === "owner" || user.staff_permissions?.length ? "/admin" : "/");
     } catch (e) { setError(e instanceof Error ? e.message : "Chưa đăng nhập được Google."); }
     finally { setBusy(false); }
   }

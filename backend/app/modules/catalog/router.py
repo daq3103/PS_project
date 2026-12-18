@@ -34,6 +34,7 @@ from app.modules.catalog.schemas import (
     ProductUpdate,
     VariantCreate,
     VariantOut,
+    VariantReorderIn,
     VariantUpdate,
 )
 
@@ -301,6 +302,50 @@ async def update_variant(
     return VariantOut.model_validate(variant)
 
 
+@router.put("/products/{product_id}/variants/reorder", response_model=list[VariantOut])
+async def reorder_variants(
+    product_id: UUID,
+    body: VariantReorderIn,
+    _staff: User = Depends(require_warehouse_or_owner),
+    session: AsyncSession = Depends(get_db),
+) -> list[VariantOut]:
+    variants = await service.reorder_variants(session, product_id, body.variant_ids)
+    await session.commit()
+    return [VariantOut.model_validate(v) for v in variants]
+
+
+@router.delete("/variants/{variant_id}")
+async def delete_variant(
+    variant_id: UUID,
+    staff: User = Depends(require_warehouse_or_owner),
+    session: AsyncSession = Depends(get_db),
+) -> dict:
+    result = await service.delete_variant(session, variant_id, staff.id)
+    await session.commit()
+    return result
+
+
+@router.get("/products/{product_id}/variants/archived", response_model=list[VariantOut])
+async def list_archived_variants(
+    product_id: UUID,
+    _staff: User = Depends(require_warehouse_or_owner),
+    session: AsyncSession = Depends(get_db),
+) -> list[VariantOut]:
+    variants = await service.list_archived_variants(session, product_id)
+    return [VariantOut.model_validate(v) for v in variants]
+
+
+@router.post("/variants/{variant_id}/restore", response_model=VariantOut)
+async def restore_variant(
+    variant_id: UUID,
+    _staff: User = Depends(require_warehouse_or_owner),
+    session: AsyncSession = Depends(get_db),
+) -> VariantOut:
+    variant = await service.restore_variant(session, variant_id)
+    await session.commit()
+    return VariantOut.model_validate(variant)
+
+
 async def require_public_product(session, product):
     category = await session.get(Category, product.category_id)
     if product.status != "active" or not category or not category.is_active:
@@ -310,6 +355,7 @@ async def require_public_product(session, product):
 @router.post("/admin/products/{product_id}/images/upload", response_model=ProductImageOut, status_code=201)
 async def upload_product_image(
     product_id: UUID,
+    variant_id: UUID | None = None,
     file: UploadFile = File(...),
     user: User = Depends(require_warehouse_or_owner),
     session: AsyncSession = Depends(get_db),
@@ -325,6 +371,8 @@ async def upload_product_image(
     from app.modules.community.upload_service import FORMATS, transform_image
 
     product = await service.get_product(session, product_id)
+    if variant_id is not None and variant_id not in {v.id for v in product.variants}:
+        raise HTTPException(422, "Phân loại không thuộc sản phẩm này.")
     if len(product.images) >= 20:
         raise HTTPException(422, "Mỗi sản phẩm tối đa 20 ảnh")
     from app.core.rate_limit import enforce_rate_limit
@@ -340,7 +388,12 @@ async def upload_product_image(
     storage = get_storage()
     await run_in_threadpool(storage.put, key, data, public=True)
     order = await session.scalar(select(func.max(ProductImage.sort_order)).where(ProductImage.product_id == product_id))
-    image = ProductImage(product_id=product_id, storage_key=key, sort_order=(order or 0) + 1)
+    image = ProductImage(
+        product_id=product_id,
+        variant_id=variant_id,
+        storage_key=key,
+        sort_order=(order or 0) + 1,
+    )
     session.add(image)
     try:
         await session.flush()

@@ -154,7 +154,14 @@ async def test_catalog_first_save_and_archive_preserves_stock_history():
         cart = await client.post("/api/v1/cart/items", json={"variant_id":vid,"qty":3})
         assert cart.status_code == 200 and cart.json()["items"][0]["qty"] == 3, cart.text
         assert cart.json()["items"][0]["image_url"] == "/brand/cat-food.jpg"
-        assert (await client.delete("/api/v1/admin/records/lots/"+lid)).status_code == 409
+        lot_row = next(r for r in (await client.get("/api/v1/admin/lots")).json() if r["id"] == lid)
+        assert lot_row["received_date"] is not None
+        assert (await client.delete("/api/v1/admin/records/lots/"+lid)).status_code == 204
+        assert lid not in {r["id"] for r in (await client.get("/api/v1/admin/lots")).json()}
+        assert lid in {r["id"] for r in (await client.get("/api/v1/admin/lots?archived_only=true")).json()}
+        restore = await client.post(f"/api/v1/admin/records/lots/{lid}/restore")
+        assert restore.status_code == 200 and restore.json()["restored"] is True
+        assert next(r for r in (await client.get("/api/v1/admin/lots")).json() if r["id"] == lid)["qty_on_hand"] == 10
         for expected in [5,0]:
             adjustment = await client.post("/api/v1/admin/stock/adjust", json={"lot_id":lid,"qty_delta":-5,"reason":"manual_correct","note":"Isolated QA"})
             assert adjustment.status_code == 200, adjustment.text
@@ -162,6 +169,13 @@ async def test_catalog_first_save_and_archive_preserves_stock_history():
             assert next(r for r in rows if r["id"]==lid)["qty_on_hand"] == expected
         assert (await client.delete("/api/v1/admin/records/lots/"+lid)).status_code == 204
         assert lid not in {r["id"] for r in (await client.get("/api/v1/admin/lots")).json()}
+        sku_id = lot_row["sku_id"]
+        assert (await client.delete("/api/v1/admin/records/skus/"+sku_id)).status_code == 204
+        assert sku_id not in {r["id"] for r in (await client.get("/api/v1/admin/warehouse-skus")).json()}
+        assert sku_id in {r["id"] for r in (await client.get("/api/v1/admin/warehouse-skus?archived_only=true")).json()}
+        sku_restore = await client.post(f"/api/v1/admin/records/skus/{sku_id}/restore")
+        assert sku_restore.status_code == 200 and sku_restore.json()["restored"] is True
+        assert sku_id in {r["id"] for r in (await client.get("/api/v1/admin/warehouse-skus")).json()}
         async with AsyncSessionLocal() as db:
             assert await db.scalar(select(func.count()).select_from(StockMovement).where(StockMovement.lot_id==uuid.UUID(lid))) == 3
         assert (await client.delete("/api/v1/admin/records/products/"+pid)).status_code == 204
@@ -231,26 +245,20 @@ async def test_order_work_queue_and_manual_cod_receipt():
     later, immediate, unpaid_delivered, cancelled = orders
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test", headers=headers) as client:
         active = (await client.get("/api/v1/admin/orders?view=active&q=COD%20QA")).json()
-        assert {r["id"] for r in active} == {str(later.id), str(immediate.id), str(unpaid_delivered.id)}
-        assert {r["id"] for r in (await client.get("/api/v1/admin/orders?view=closed&q=COD%20QA")).json()} == {str(cancelled.id)}
-        invalid = await client.post(f"/api/v1/admin/orders/{immediate.id}/delivered",
-            json={"note": "Shop tự giao tận tay khách", "cod_received": True})
-        assert invalid.status_code == 422
-        assert (await client.get(f"/api/v1/admin/orders/{immediate.id}")).json()["status"] == "shipped"
-        delivered = await client.post(f"/api/v1/admin/orders/{later.id}/delivered",
-            json={"note": "Nhân viên đã giao tận tay khách"})
-        assert delivered.status_code == 200 and delivered.json()["payment_status"] == "unpaid", delivered.text
-        assert str(later.id) in {r["id"] for r in (await client.get("/api/v1/admin/orders?view=active&q=COD%20QA")).json()}
-        assert (await client.post(f"/api/v1/admin/orders/{later.id}/cod-receipt",
-            json={"note": "Hãng vận chuyển đã chuyển khoản đủ cho shop"})).status_code == 200
-        assert (await client.post(f"/api/v1/admin/orders/{later.id}/cod-receipt",
-            json={"note": "Không được nhận hai lần"})).status_code == 409
-        immediate_result = await client.post(f"/api/v1/admin/orders/{immediate.id}/delivered",
-            json={"note": "Shop tự giao tận tay khách", "cod_received": True,
-                  "cod_note": "Nhân viên đã nộp đủ tiền mặt cho shop"})
+        assert {r["id"] for r in active} == {str(later.id), str(immediate.id)}
+        assert {r["id"] for r in (await client.get("/api/v1/admin/orders?view=closed&q=COD%20QA")).json()} == {
+            str(unpaid_delivered.id), str(cancelled.id)
+        }
+        delivered = await client.post(f"/api/v1/admin/orders/{later.id}/delivered", json={})
+        assert delivered.status_code == 200 and delivered.json()["payment_status"] == "paid", delivered.text
+        immediate_result = await client.post(
+            f"/api/v1/admin/orders/{immediate.id}/delivered",
+            json={"note": "Shop tự giao tận tay khách"},
+        )
         assert immediate_result.status_code == 200 and immediate_result.json()["payment_status"] == "paid", immediate_result.text
         assert {r["id"] for r in (await client.get("/api/v1/admin/orders?view=closed&q=COD%20QA")).json()} == {
-            str(later.id), str(immediate.id), str(cancelled.id)}
+            str(later.id), str(immediate.id), str(unpaid_delivered.id), str(cancelled.id)
+        }
         async with AsyncSessionLocal() as db:
             payments = (await db.scalars(select(Payment).where(Payment.order_id.in_([later.id, immediate.id])))).all()
             assert len(payments) == 2 and all(p.provider == "manual_cod" and p.actual_amount == 25000 for p in payments)

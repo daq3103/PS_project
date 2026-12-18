@@ -15,7 +15,7 @@ from test_community import sessions, user
 from app.models.catalog import Category, Product, ProductVariant
 from app.models.commerce import Order, Promotion
 from app.models.fulfillment import Payment
-from app.models.inventory import InventoryLot, StockMovement
+from app.models.inventory import InventoryLot, StockMovement, WarehouseSku
 from app.models.operations import CommerceJob, OperationCase
 from app.modules.order.checkout import checkout, create_quote
 from app.modules.order.pricing import allocate_discount
@@ -51,7 +51,12 @@ async def catalog(factory, *, qty=5, expiry=True, price=100000):
         )
         db.add(variant)
         await db.flush()
+        wh_sku = WarehouseSku(id=variant.id, sku=variant.sku, name=variant.title)
+        db.add(wh_sku)
+        variant.warehouse_sku_id = wh_sku.id
+        await db.flush()
         lot = InventoryLot(
+            sku_id=wh_sku.id,
             variant_id=variant.id,
             lot_no=uuid4().hex,
             qty_initial=qty,

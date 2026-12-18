@@ -35,7 +35,9 @@ export type VariantDto = {
   low_stock_threshold?: number;
   cached_available_qty: number;
   nearest_expiry_date: string | null;
+  sort_order?: number;
   is_active: boolean;
+  warehouse_sku_id?: string | null;
 };
 
 export type PublicReviewItemDto = {
@@ -88,6 +90,8 @@ export type ProductDto = {
   short_description: string | null;
   description: string | null;
   video_url?: string | null;
+  gallery_video_url?: string | null;
+  attributes?: Record<string, unknown>;
   status: string;
   has_expiry: boolean;
   is_combo?: boolean;
@@ -313,8 +317,23 @@ async function rescueRequest<T>(path:string,body?:unknown,method="POST"):Promise
 
 export type HomeBannerSlide = {id: string; image_key: string; image_url: string; alt_text: string; href: string; is_active: boolean};
 export type HomeBannerSettings = {enabled: boolean; interval_seconds: number; slides: HomeBannerSlide[]};
+export type SiteThemeDto = {
+  storefront_theme: string;
+  admin_theme: string;
+  seasonal_theme?: string;
+  seasonal_banner_text?: string | null;
+  seasonal_banner_href?: string | null;
+};
 
 export const api = {
+  getThemeSettings: (uncached = false) =>
+    apiFetch<SiteThemeDto>("/api/v1/theme", uncached ? { cache: "no-store" } : { revalidate: 30 }),
+  adminSaveThemeSettings: (body: SiteThemeDto) =>
+    apiFetch<SiteThemeDto>("/api/v1/admin/theme", {
+      method: "PUT",
+      body: JSON.stringify(body),
+      cache: "no-store",
+    }),
   homeBanners: () => apiFetch<HomeBannerSettings>("/api/v1/home-banners", {nextTags: ["home-banners"], revalidate: 60}),
   adminHomeBanners: () => apiFetch<HomeBannerSettings>("/api/v1/admin/home-banners", {cache: "no-store"}),
   saveHomeBanners: (body: HomeBannerSettings) => apiFetch<HomeBannerSettings>("/api/v1/admin/home-banners", {method: "PUT", body: JSON.stringify(body)}),
@@ -330,6 +349,11 @@ export const api = {
   addShopExpenseReceipt: (id: string, body: FormData) => apiFetch<{id: string}>(`/api/v1/admin/shop-expenses/${id}/receipts`, { method: "POST", body, cache: "no-store" }),
   voidShopExpense: (id: string, reason: string) => apiFetch<ShopExpense>(`/api/v1/admin/shop-expenses/${id}/void`, { method: "POST", body: JSON.stringify({ reason }), cache: "no-store" }),
   removeAdminRecord: (kind: string, id: string) => apiFetch<void>(`/api/v1/admin/records/${kind}/${id}`, { method: "DELETE", cache: "no-store" }),
+  restoreAdminRecord: (kind: "lots" | "skus", id: string) =>
+    apiFetch<{ status: string; restored: boolean; id?: string }>(
+      `/api/v1/admin/records/${kind}/${id}/restore`,
+      { method: "POST", cache: "no-store" },
+    ),
   rescueRequest,
   analyticsTraffic: (days: number, section: string) => apiFetch<TrafficReport>(`/api/v1/admin/analytics/traffic?days=${days}&section=${encodeURIComponent(section)}`, { cache: "no-store" }),
   analyticsSystem: () => apiFetch<SystemReport>("/api/v1/admin/analytics/system", { cache: "no-store" }),
@@ -498,16 +522,25 @@ export const api = {
       body: JSON.stringify(body),
       cache: "no-store",
     }),
-  productVideoStatus: (id: string) =>
-    apiFetch<{video_url: string | null; upload_available: boolean; max_bytes: number}>(`/api/v1/admin/products/${id}/video`, {cache: "no-store"}),
+  productVideoStatus: (id: string, slot: "description" | "gallery" = "description") =>
+    apiFetch<{video_url: string | null; upload_available: boolean; max_bytes: number}>(
+      `/api/v1/admin/products/${id}/video${slot === "gallery" ? "?slot=gallery" : ""}`,
+      {cache: "no-store"},
+    ),
   startProductVideo: (id: string, size: number) =>
     apiFetch<{upload_id: string; upload_url: string; expires_in: number}>(`/api/v1/admin/products/${id}/video/uploads`, {
       method: "POST", body: JSON.stringify({size_bytes: size, content_type: "video/mp4"}), cache: "no-store",
     }),
-  completeProductVideo: (id: string, uploadId: string) =>
-    apiFetch<{video_url: string | null}>(`/api/v1/admin/products/${id}/video/uploads/${uploadId}/complete`, {method: "POST", cache: "no-store"}),
-  deleteProductVideo: (id: string) =>
-    apiFetch<void>(`/api/v1/admin/products/${id}/video`, {method: "DELETE", cache: "no-store"}),
+  completeProductVideo: (id: string, uploadId: string, slot: "description" | "gallery" = "description") =>
+    apiFetch<{video_url: string | null}>(
+      `/api/v1/admin/products/${id}/video/uploads/${uploadId}/complete${slot === "gallery" ? "?slot=gallery" : ""}`,
+      {method: "POST", cache: "no-store"},
+    ),
+  deleteProductVideo: (id: string, slot: "description" | "gallery" = "description") =>
+    apiFetch<void>(
+      `/api/v1/admin/products/${id}/video${slot === "gallery" ? "?slot=gallery" : ""}`,
+      {method: "DELETE", cache: "no-store"},
+    ),
   createVariant: (productId: string, body: VariantCreateIn) =>
     apiFetch<VariantDto>(`/api/v1/products/${productId}/variants`, {
       method: "POST",
@@ -518,6 +551,26 @@ export const api = {
     apiFetch<VariantDto>(`/api/v1/variants/${variantId}`, {
       method: "PATCH",
       body: JSON.stringify(body),
+      cache: "no-store",
+    }),
+  reorderVariants: (productId: string, variantIds: string[]) =>
+    apiFetch<VariantDto[]>(`/api/v1/products/${productId}/variants/reorder`, {
+      method: "PUT",
+      body: JSON.stringify({ variant_ids: variantIds }),
+      cache: "no-store",
+    }),
+  deleteVariant: (variantId: string) =>
+    apiFetch<{ id: string; mode: "hard" | "soft"; sku_deleted: boolean }>(
+      `/api/v1/variants/${variantId}`,
+      { method: "DELETE", cache: "no-store" },
+    ),
+  listArchivedVariants: (productId: string) =>
+    apiFetch<VariantDto[]>(`/api/v1/products/${productId}/variants/archived`, {
+      cache: "no-store",
+    }),
+  restoreVariant: (variantId: string) =>
+    apiFetch<VariantDto>(`/api/v1/variants/${variantId}/restore`, {
+      method: "POST",
       cache: "no-store",
     }),
 
@@ -574,8 +627,12 @@ export const api = {
   requestTrackingLink: (order_code: string, email: string) => apiFetch<{message: string}>("/api/v1/orders/tracking-link", {method: "POST", body: JSON.stringify({order_code, email})}),
   getOrderPayment: (orderId: string) => apiFetch<{status: string; order_status: string; payment_status: string; checkout_url: string | null; qr_code_url?: string | null; reservation_expires_at: string | null}>(`/api/v1/orders/${orderId}/payment`, {cache: "no-store"}),
   manualShipment: (orderId: string, body: {carrier_code: string; tracking_code: string; total_weight_grams: number; package_count: number}) => apiFetch(`/api/v1/admin/orders/${orderId}/manual-shipment`, {method: "POST", body: JSON.stringify(body)}),
-  confirmManualDelivery: (orderId: string, note: string, codReceived = false, codNote = "") => apiFetch<OrderOut>(`/api/v1/admin/orders/${orderId}/delivered`, {method: "POST", body: JSON.stringify({ note, cod_received: codReceived, cod_note: codNote }), cache: "no-store"}),
-  recordCodReceipt: (orderId: string, note: string) => apiFetch<OrderOut>(`/api/v1/admin/orders/${orderId}/cod-receipt`, {method: "POST", body: JSON.stringify({ note }), cache: "no-store"}),
+  confirmManualDelivery: (orderId: string, note = "") =>
+    apiFetch<OrderOut>(`/api/v1/admin/orders/${orderId}/delivered`, {
+      method: "POST",
+      body: JSON.stringify({ note }),
+      cache: "no-store",
+    }),
   listSupport: (admin = false, offset = 0) => apiFetch<SupportTicket[]>(`/api/v1/${admin ? "admin/" : ""}support/tickets?offset=${offset}`, {cache: "no-store"}),
   createSupport: (body: {subject: string; content: string; topic: string; order_id?: string}) => apiFetch<SupportTicket>("/api/v1/support/tickets", {method: "POST", body: JSON.stringify(body)}),
   supportDetail: (id: string) => apiFetch<SupportTicket>(`/api/v1/support/tickets/${id}`, {cache: "no-store"}),
@@ -583,7 +640,11 @@ export const api = {
   supportStatus: (id: string, status: string) => apiFetch(`/api/v1/admin/support/tickets/${id}`, {method: "PATCH", body: JSON.stringify({status})}),
   operations: () => apiFetch<OperationsReport>("/api/v1/admin/operations", {cache: "no-store"}),
   retryOperation: (id: string) => apiFetch(`/api/v1/admin/operations/jobs/${id}/retry`, {method: "POST"}),
-  resolveOperation: (id: string, reference: string, note: string) => apiFetch(`/api/v1/admin/operations/cases/${id}/resolve`, {method: "POST", body: JSON.stringify({reference, note})}),
+  resolveOperation: (id: string, note = "", reference?: string) =>
+    apiFetch(`/api/v1/admin/operations/cases/${id}/resolve`, {
+      method: "POST",
+      body: JSON.stringify({ note, ...(reference ? { reference } : {}) }),
+    }),
 
   trackOrder: (orderCode: string, phone: string) =>
     apiFetch<TrackedOrderOut>(
@@ -635,15 +696,16 @@ export const api = {
       cache: "no-store",
     }),
 
-  adminPackOrder: (orderId: string) =>
-    apiFetch<OrderOut>(`/api/v1/admin/orders/${orderId}/pack`, {
-      method: "POST",
-      cache: "no-store",
-    }),
-
-  adminShipOrder: (orderId: string) =>
+  adminShipOrder: (
+    orderId: string,
+    body?: {
+      carrier_code?: "ghn" | "ghtk" | "viettel_post" | "other";
+      tracking_code?: string | null;
+    },
+  ) =>
     apiFetch<OrderOut>(`/api/v1/admin/orders/${orderId}/ship`, {
       method: "POST",
+      ...(body ? { body: JSON.stringify(body) } : {}),
       cache: "no-store",
     }),
 
@@ -654,19 +716,19 @@ export const api = {
       cache: "no-store",
     }),
 
-  adminCreateShipment: (
-    orderId: string,
-    body?: { package_count?: number; total_weight_grams?: number; carrier_code?: string },
-  ) =>
-    apiFetch<{ status: string; order_id: string }>(`/api/v1/admin/orders/${orderId}/shipments`, {
-      method: "POST",
-      body: JSON.stringify(body ?? {}),
-      cache: "no-store",
-    }),
-
-  adminListInventoryLots: (variantId?: string) => {
-    const qs = variantId ? `?variant_id=${encodeURIComponent(variantId)}` : "";
-    return apiFetch<InventoryLotOut[]>(`/api/v1/admin/lots${qs}`, {
+  adminListInventoryLots: (
+    params?: string | { variant_id?: string; sku_id?: string; archived_only?: boolean },
+  ) => {
+    const qs = new URLSearchParams();
+    if (typeof params === "string") {
+      if (params) qs.set("variant_id", params);
+    } else if (params) {
+      if (params.variant_id) qs.set("variant_id", params.variant_id);
+      if (params.sku_id) qs.set("sku_id", params.sku_id);
+      if (params.archived_only) qs.set("archived_only", "true");
+    }
+    const query = qs.toString();
+    return apiFetch<InventoryLotOut[]>(`/api/v1/admin/lots${query ? `?${query}` : ""}`, {
       cache: "no-store",
     });
   },
@@ -677,6 +739,56 @@ export const api = {
       body: JSON.stringify(body),
       cache: "no-store",
     }),
+
+  adminListStockReceipts: () =>
+    apiFetch<StockReceiptOut[]>("/api/v1/admin/stock-receipts", { cache: "no-store" }),
+
+  adminGetStockReceipt: (id: string) =>
+    apiFetch<StockReceiptDetailOut>(`/api/v1/admin/stock-receipts/${id}`, { cache: "no-store" }),
+
+  adminCreateStockReceipt: (body: StockReceiptCreateIn) =>
+    apiFetch<{ id: string; receipt_no: string }>("/api/v1/admin/stock-receipts", {
+      method: "POST",
+      body: JSON.stringify(body),
+      cache: "no-store",
+    }),
+
+  adminListWarehouseSkus: (params?: { unlinked?: boolean; q?: string; archived_only?: boolean }) => {
+    const qs = new URLSearchParams();
+    if (params?.unlinked) qs.set("unlinked", "true");
+    if (params?.q) qs.set("q", params.q);
+    if (params?.archived_only) qs.set("archived_only", "true");
+    const query = qs.toString();
+    return apiFetch<WarehouseSkuOut[]>(`/api/v1/admin/warehouse-skus${query ? `?${query}` : ""}`, {
+      cache: "no-store",
+    });
+  },
+
+  adminCreateWarehouseSku: (body: { sku: string; name: string; unit?: string; note?: string }) =>
+    apiFetch<{ id: string; sku: string }>("/api/v1/admin/warehouse-skus", {
+      method: "POST",
+      body: JSON.stringify(body),
+      cache: "no-store",
+    }),
+
+  adminUpdateWarehouseSku: (id: string, body: { name?: string; unit?: string; note?: string | null }) =>
+    apiFetch<{ id: string; sku: string }>(`/api/v1/admin/warehouse-skus/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+      cache: "no-store",
+    }),
+
+  adminLinkVariantSku: (variantId: string, warehouseSkuId: string) =>
+    apiFetch<{ variant_id: string; warehouse_sku_id: string }>(
+      `/api/v1/admin/variants/${variantId}/link-sku`,
+      { method: "POST", body: JSON.stringify({ warehouse_sku_id: warehouseSkuId }), cache: "no-store" },
+    ),
+
+  adminUnlinkVariantSku: (variantId: string) =>
+    apiFetch<{ variant_id: string; warehouse_sku_id: null }>(
+      `/api/v1/admin/variants/${variantId}/unlink-sku`,
+      { method: "POST", cache: "no-store" },
+    ),
 
   adminAdjustStock: (body: StockAdjustIn) =>
     apiFetch<{ status: string; lot_id: string }>("/api/v1/admin/stock/adjust", {
@@ -761,10 +873,14 @@ export const api = {
       cache: "no-store",
     }),
 
-  adminUploadProductImage: (productId: string, file: File) => {
+  adminUploadProductImage: (productId: string, file: File, variantId?: string | null) => {
     const body = new FormData();
     body.append("file", file);
-    return apiFetch<ProductImageOut>(`/api/v1/admin/products/${productId}/images/upload`, { method: "POST", body });
+    const qs = variantId ? `?variant_id=${encodeURIComponent(variantId)}` : "";
+    return apiFetch<ProductImageOut>(`/api/v1/admin/products/${productId}/images/upload${qs}`, {
+      method: "POST",
+      body,
+    });
   },
 
   adminUpdateProductImages: (productId: string, body: ProductImageUpdateIn[]) =>
@@ -890,13 +1006,6 @@ export const api = {
     apiFetch<CommunityPostOwnerOut>(`/api/v1/community/posts/${id}/lifecycle`, {
       method: "POST",
       body: JSON.stringify(body),
-      cache: "no-store",
-    }),
-
-  reportCommunityPost: (id: string, reason: string) =>
-    apiFetch<ReportOut>(`/api/v1/community/posts/${id}/reports`, {
-      method: "POST",
-      body: JSON.stringify({ reason }),
       cache: "no-store",
     }),
 
@@ -1063,7 +1172,10 @@ export type CheckoutResponse = {
 
 export type CheckoutQuote = {quote_id: string; expires_at: string; subtotal_amount: number; discount_amount: number; shipping_fee: number; shipping_discount: number; total_amount: number; free_shipping_source?: "region" | "promo"; free_shipping_remaining?: number};
 export type SupportTicket = {id: string; order_id?: string | null; subject: string; topic: string; status: string; created_at: string; updated_at: string; messages?: {id: string; author_type: string; content: string; created_at: string}[]};
-export type OperationsReport = {jobs: {id: string; task: string; status: string; attempts: number; last_error?: string; created_at: string}[]; cases: {id: string; order_code: string; kind: string; amount: number; status: string; created_at: string}[]};
+export type OperationsReport = {
+  jobs: {id: string; task: string; status: string; attempts: number; last_error?: string; created_at: string}[];
+  cases: {id: string; order_code: string; kind: string; amount: number; status: string; created_at: string}[];
+};
 
 export type TrackedOrderOut = {
   order_code: string;
@@ -1145,21 +1257,50 @@ export type OrderDetailOut = OrderOut & {
 
 export type InventoryLotOut = {
   id: string;
-  variant_id: string;
+  variant_id: string | null;
+  sku_id: string;
+  sku: string;
+  sku_name: string;
+  unit: string;
   lot_no: string;
   expiry_date: string | null;
+  received_date: string | null;
+  created_at?: string;
   qty_on_hand: number;
   qty_reserved: number;
   available?: number;
   status: string;
+  receipt_id?: string | null;
+  is_archived?: boolean;
+  sku_archived?: boolean;
+  archived_at?: string | null;
+};
+
+export type WarehouseSkuOut = {
+  id: string;
+  sku: string;
+  name: string;
+  unit: string;
+  note: string | null;
+  created_at: string;
+  variant_id: string | null;
+  product_name: string | null;
+  variant_title: string | null;
+  on_hand: number;
+  reserved: number;
+  latest_received_date?: string | null;
+  lot_count?: number;
+  is_archived?: boolean;
+  archived_at?: string | null;
 };
 
 export type InventoryLotCreate = {
-  variant_id: string;
-  lot_no: string;
+  sku_id: string;
+  lot_no?: string;
   qty: number;
   unit_cost: number;
   expiry_date?: string | null;
+  received_date?: string | null;
   manufactured_date?: string | null;
   note?: string;
 };
@@ -1199,7 +1340,7 @@ export type AdoptionMeta = {
   health: string | null;
   requirements: string | null;
 };
-export type AdoptionInput = { consent?: boolean; applicant_name: string; applicant_phone: string; applicant_address: string; living_condition: string };
+export type AdoptionInput = { consent?: boolean; applicant_name: string; applicant_phone: string; applicant_address: string; living_condition?: string };
 export type AdoptionRequestOut = AdoptionInput & {
   id: string; post_id: string; post_title: string; post_slug: string;
   status: "pending" | "contacted" | "approved" | "completed" | "rejected" | "withdrawn";
@@ -1376,7 +1517,10 @@ export type DashboardOut = {
 export type StockMovementOut = {
   id: string;
   lot_id: string;
-  variant_id: string;
+  variant_id: string | null;
+  sku_id?: string | null;
+  sku?: string | null;
+  sku_name?: string | null;
   lot_no: string;
   qty_delta: number;
   reason: string;
@@ -1412,10 +1556,71 @@ export type ReviewOut = {
 export type DriftLotRow = {
   lot_id: string;
   lot_no: string;
-  variant_id: string;
+  variant_id: string | null;
+  sku_id?: string;
+  sku?: string;
+  sku_name?: string;
   qty_on_hand: number;
   movements_sum: number;
   drift: number;
+  hint: string;
+  last_reason: string | null;
+  last_note: string | null;
+  last_at: string | null;
+};
+
+export type StockReceiptItemIn = {
+  sku_id: string;
+  lot_no?: string;
+  qty: number;
+  unit_cost: number;
+  expiry_date?: string | null;
+  received_date?: string | null;
+  manufactured_date?: string | null;
+  note?: string;
+};
+
+export type StockReceiptCreateIn = {
+  supplier_name?: string;
+  note?: string;
+  items: StockReceiptItemIn[];
+};
+
+export type StockReceiptOut = {
+  id: string;
+  receipt_no: string;
+  supplier_name: string | null;
+  note: string | null;
+  created_at: string;
+  lot_count: number;
+  total_qty: number;
+  total_value: number;
+};
+
+export type StockReceiptLotOut = {
+  id: string;
+  variant_id: string | null;
+  sku_id: string;
+  sku: string;
+  sku_name: string;
+  unit: string;
+  lot_no: string;
+  qty_initial: number;
+  qty_on_hand: number;
+  unit_cost: number;
+  expiry_date: string | null;
+  received_date?: string | null;
+  status: string;
+  is_archived?: boolean;
+};
+
+export type StockReceiptDetailOut = {
+  id: string;
+  receipt_no: string;
+  supplier_name: string | null;
+  note: string | null;
+  created_at: string;
+  lots: StockReceiptLotOut[];
 };
 
 export type DriftReportOut = {
@@ -1456,6 +1661,7 @@ export type VariantCreateIn = {
   weight_grams: number;
   options?: Record<string, string>;
   is_active?: boolean;
+  warehouse_sku_id?: string | null;
 };
 
 export type ProductImageUpdateIn = {
@@ -1478,6 +1684,7 @@ export type ProductCreateIn = {
   print_text_max_length?: number;
   short_description?: string | null;
   description?: string | null;
+  attributes?: Record<string, unknown>;
   status?: "draft" | "active" | "hidden";
   variants?: VariantCreateIn[];
 };

@@ -2,7 +2,16 @@ import Link from "next/link";
 import { api } from "@/lib/api-client";
 import { RESCUE_CONFIG } from "@/config/rescue";
 import type { RescueAnimal } from "@/lib/rescue-types";
+import { pageMetadata } from "@/lib/seo";
+
 export const revalidate = 60;
+export function generateMetadata() {
+  return pageMetadata(
+    "Các bé đang chờ nhận nuôi",
+    "Danh sách hồ sơ các bé chó mèo đang được chăm sóc và tìm mái ấm mới tại Trạm cứu hộ PetHome.",
+    "/tram-cuu-ho/cac-be",
+  );
+}
 export default async function AnimalsPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params=await searchParams;
   const offset=Math.max(0,Number(params.offset)||0);

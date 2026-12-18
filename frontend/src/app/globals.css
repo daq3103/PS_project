@@ -17,6 +17,56 @@
   --color-danger: #a33b2d;
 }
 
+html[data-theme="ocean"] {
+  --color-ink: #101b24;
+  --color-ink-muted: #53697a;
+  --color-paper: #f0f6fa;
+  --color-line: #c5d7e5;
+  --color-forest: #0e6ba8;
+  --color-forest-deep: #094f7d;
+  --color-moss: #2d8bc7;
+}
+
+html[data-theme="navy"] {
+  --color-ink: #111824;
+  --color-ink-muted: #566378;
+  --color-paper: #f2f4f8;
+  --color-line: #c7d0df;
+  --color-forest: #1b365d;
+  --color-forest-deep: #112440;
+  --color-moss: #365a8c;
+}
+
+html[data-theme="teal"] {
+  --color-ink: #101e1d;
+  --color-ink-muted: #526d6b;
+  --color-paper: #f0f7f6;
+  --color-line: #c3dbd8;
+  --color-forest: #0f6b66;
+  --color-forest-deep: #0a4e4a;
+  --color-moss: #2b8d87;
+}
+
+html[data-theme="terracotta"] {
+  --color-ink: #241712;
+  --color-ink-muted: #756058;
+  --color-paper: #faf4f0;
+  --color-line: #e0cfc6;
+  --color-forest: #9c4a2d;
+  --color-forest-deep: #78351e;
+  --color-moss: #bf6b4a;
+}
+
+html[data-theme="plum"] {
+  --color-ink: #1c1322;
+  --color-ink-muted: #6a5a75;
+  --color-paper: #f7f3f9;
+  --color-line: #d8cce0;
+  --color-forest: #5b2c6f;
+  --color-forest-deep: #401d50;
+  --color-moss: #7d4894;
+}
+
 html {
   scroll-behavior: smooth;
 }
@@ -24,7 +74,11 @@ html {
 body {
   background-color: var(--color-paper);
   background-image:
-    linear-gradient(180deg, rgba(242, 245, 241, 0.94), rgba(242, 245, 241, 0.98)),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-paper) 94%, transparent),
+      color-mix(in srgb, var(--color-paper) 98%, transparent)
+    ),
     url("/brand/bg-texture.jpg");
   background-size: auto, 720px;
   background-repeat: repeat;
@@ -44,11 +98,11 @@ body {
 :focus-visible {
   outline: 3px solid var(--color-forest);
   outline-offset: 4px;
-  box-shadow: 0 0 0 4px rgba(26, 69, 53, 0.18);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-forest) 18%, transparent);
 }
 
 ::selection {
-  background: rgba(26, 69, 53, 0.2);
+  background: color-mix(in srgb, var(--color-forest) 20%, transparent);
 }
 
 /* One storefront load motion: hero settle only */
@@ -80,18 +134,152 @@ body {
 }
 
 
+/* Soft action controls — stand out from paper/surface without competing with primary CTAs */
+.btn-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--color-forest) 32%, var(--color-line));
+  background: color-mix(in srgb, var(--color-forest) 11%, var(--color-surface));
+  color: var(--color-forest);
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.btn-soft:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-forest) 55%, var(--color-line));
+  background: color-mix(in srgb, var(--color-forest) 18%, var(--color-surface));
+}
+.btn-soft:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: var(--color-forest);
+  color: #fff;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-forest-deep);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-danger-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, var(--color-line));
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-surface));
+  color: var(--color-danger);
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.btn-danger-soft:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 16%, var(--color-surface));
+}
+.btn-danger-soft:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* Shared action feedback, mounted once above storefront and admin drawers. */
 .app-notifications { position: fixed; z-index: 2000; top: calc(env(safe-area-inset-top, 0px) + 5rem); right: max(1rem, env(safe-area-inset-right, 0px)); width: min(25rem, calc(100vw - 2rem)); display: grid; gap: .65rem; pointer-events: none; }
-.app-notice { pointer-events: auto; display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; border: 1px solid #c9d4cc; border-left: 4px solid #1a4535; border-radius: .9rem; background: #fff; color: #121a16; box-shadow: 0 8px 28px #121a161c; animation: app-notice-in .18s ease-out; }
+.app-notice { pointer-events: auto; display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; border: 1px solid var(--color-line); border-left: 4px solid var(--color-forest); border-radius: .9rem; background: var(--color-surface); color: var(--color-ink); box-shadow: 0 8px 28px #121a161c; animation: app-notice-in .18s ease-out; }
 .app-notice-error { border-left-color: #a33434; }
 .app-notice-info { border-left-color: #416a7a; }
-.app-notice-icon { display: grid; place-items: center; flex-shrink: 0; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #1a453512; color: #1a4535; font-weight: 700; }
+.app-notice-icon { display: grid; place-items: center; flex-shrink: 0; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: color-mix(in srgb, var(--color-forest) 8%, transparent); color: var(--color-forest); font-weight: 700; }
 .app-notice-error .app-notice-icon { color: #a33434; background: #a3343410; }
 .app-notice-info .app-notice-icon { color: #416a7a; background: #416a7a12; }
 .app-notice-copy { min-width: 0; flex: 1; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
 .app-notice-title { margin-bottom: .15rem; font-weight: 700; }
-.app-notice-close { display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; margin: -.25rem -.35rem 0 0; border-radius: .4rem; font-size: 1.4rem; color: #5a6a62; cursor: pointer; }
+.app-notice-close { display: grid; place-items: center; flex-shrink: 0; width: 2rem; height: 2rem; margin: -.25rem -.35rem 0 0; border-radius: .4rem; font-size: 1.4rem; color: var(--color-ink-muted); cursor: pointer; }
 .app-notice-close:hover { background: #121a1608; }
-.app-notice-close:focus-visible { outline: 2px solid #1a4535; outline-offset: 2px; }
+.app-notice-close:focus-visible { outline: 2px solid var(--color-forest); outline-offset: 2px; }
 @keyframes app-notice-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .app-notice { animation: none; } }
+
+/* Lightweight seasonal decorations & side-margin animations (storefront only) */
+@keyframes seasonal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--flake-opacity, 0.75);
+  }
+  85% {
+    opacity: var(--flake-opacity, 0.75);
+  }
+  100% {
+    transform: translate3d(var(--flake-drift, 28px), 108vh, 0) rotate(var(--flake-spin, 240deg));
+    opacity: 0;
+  }
+}
+
+@keyframes seasonal-sway {
+  0%, 100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes seasonal-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes seasonal-twinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.08);
+  }
+}
+
+.animate-seasonal-fall {
+  animation: seasonal-fall var(--flake-duration, 12s) linear var(--flake-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.animate-seasonal-sway {
+  transform-origin: top center;
+  animation: seasonal-sway 4.8s ease-in-out infinite;
+}
+
+.animate-seasonal-float {
+  animation: seasonal-float 5.5s ease-in-out infinite;
+}
+
+.animate-seasonal-twinkle {
+  animation: seasonal-twinkle 3.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-seasonal-fall,
+  .animate-seasonal-sway,
+  .animate-seasonal-float,
+  .animate-seasonal-twinkle {
+    animation: none !important;
+  }
+  .animate-seasonal-fall {
+    display: none;
+  }
+}

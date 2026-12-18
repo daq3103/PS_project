@@ -3,18 +3,11 @@ import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api-client";
 import { ContactReveal } from "./ContactReveal";
 import { AdoptionForm } from "@/components/community/AdoptionForm";
-import { ReportForm } from "@/components/community/ReportForm";
-import { lifeLabels } from "@/components/community/labels";
+import { lifeLabels, postTypeLabels } from "@/components/community/labels";
 import { PhotoGallery } from "@/components/community/PhotoGallery";
 import { PetDetailsView } from "@/components/community/PetDetailsView";
 
 export const revalidate = 30;
-
-const TYPE_LABELS: Record<string, string> = {
-  lost_pet: "Tin mất",
-  found_pet: "Tin nhặt được",
-  adoption: "Nhận nuôi",
-};
 
 const PET_LABELS: Record<string, string> = {
   dog: "Chó",
@@ -48,7 +41,7 @@ export default async function CommunityDetailPage({
 
       <div className="mt-6 rounded-sm border border-line bg-surface p-5 md:p-8">
         <span className="rounded-full bg-forest px-3 py-1 text-xs font-medium text-white">
-          {TYPE_LABELS[post.post_type]}
+          {postTypeLabels[post.post_type] ?? "Tin cứu hộ"}
         </span>
         <h1 className="mt-4 font-display text-2xl text-ink md:text-3xl">
           {post.title}
@@ -76,23 +69,28 @@ export default async function CommunityDetailPage({
           {post.event_at && (
             <div>
               <span className="block text-ink">
-                {post.post_type === "lost_pet" ? "Lần thấy cuối" : "Thời điểm nhặt được"}
+                {post.post_type === "adoption" ? "Thời điểm đăng" : "Lần thấy cuối"}
               </span>
               {new Date(post.event_at).toLocaleString("vi-VN")}
             </div>
           )}
         </div>
 
-        {post.post_type === "adoption" && <div className="mt-6 space-y-2 rounded-sm bg-paper p-4 text-sm">
-          <p>Tiêm phòng: {post.adoption_meta.vaccinated == null ? "Chưa rõ" : post.adoption_meta.vaccinated ? "Đã tiêm" : "Chưa tiêm"}</p>
-          <p>Triệt sản: {post.adoption_meta.neutered == null ? "Chưa rõ" : post.adoption_meta.neutered ? "Đã thực hiện" : "Chưa thực hiện"}</p>
-          {post.adoption_meta.health && <p className="whitespace-pre-wrap">Sức khỏe: {post.adoption_meta.health}</p>}
-          {post.adoption_meta.requirements && <p className="whitespace-pre-wrap">Điều kiện nhận nuôi: {post.adoption_meta.requirements}</p>}
-        </div>}
+        {post.post_type === "adoption" && (post.adoption_meta.vaccinated != null || post.adoption_meta.neutered != null || post.adoption_meta.health || post.adoption_meta.requirements) && (
+          <div className="mt-6 space-y-2 rounded-sm bg-paper p-4 text-sm">
+            {post.adoption_meta.vaccinated != null && (
+              <p>Tiêm phòng: {post.adoption_meta.vaccinated ? "Đã tiêm" : "Chưa tiêm"}</p>
+            )}
+            {post.adoption_meta.neutered != null && (
+              <p>Triệt sản: {post.adoption_meta.neutered ? "Đã thực hiện" : "Chưa thực hiện"}</p>
+            )}
+            {post.adoption_meta.health && <p className="whitespace-pre-wrap">Sức khỏe: {post.adoption_meta.health}</p>}
+            {post.adoption_meta.requirements && <p className="whitespace-pre-wrap">Điều kiện nhận nuôi: {post.adoption_meta.requirements}</p>}
+          </div>
+        )}
         {post.lifecycle_status === "open" && new Date(post.expires_at).getTime() > Date.now() ? <div className="mt-6 space-y-6 border-t border-line pt-6">
           <ContactReveal slug={post.slug} />{post.post_type === "adoption" && <AdoptionForm postId={post.id} />}
         </div> : <p className="mt-6 text-sm text-ink-muted">Tin đã kết thúc tiếp nhận. Thông tin liên hệ được ẩn.</p>}
-        <ReportForm postId={post.id} />
       </div>
     </div>
   );

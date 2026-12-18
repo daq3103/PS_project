@@ -5,10 +5,26 @@ import { api, ApiError } from "@/lib/api-client";
 import { notify } from "@/lib/notifications";
 import { ProductVideo } from "@/components/ProductVideo";
 
-export function ProductVideoEditor({productId, title, videoUrl, onChange, onBusy, onInsert, inserted}: {
-  productId: string; title: string; videoUrl: string | null;
-  onChange: (url: string | null) => void; onBusy: (busy: boolean) => void;
-  onInsert: () => void; inserted: boolean;
+export function ProductVideoEditor({
+  productId,
+  title,
+  videoUrl,
+  onChange,
+  onBusy,
+  onInsert,
+  inserted = false,
+  heading,
+  slot = "description",
+}: {
+  productId: string;
+  title: string;
+  videoUrl: string | null;
+  onChange: (url: string | null) => void;
+  onBusy: (busy: boolean) => void;
+  onInsert?: () => void;
+  inserted?: boolean;
+  heading?: string;
+  slot?: "description" | "gallery";
 }) {
   const [available, setAvailable] = useState<boolean | null>(null);
   const [limit, setLimit] = useState(100_000_000);
@@ -22,7 +38,7 @@ export function ProductVideoEditor({productId, title, videoUrl, onChange, onBusy
 
   useEffect(() => {
     mounted.current = true;
-    api.productVideoStatus(productId).then(status => {
+    api.productVideoStatus(productId, slot).then(status => {
       if (mounted.current) { setAvailable(status.upload_available); setLimit(status.max_bytes); }
     }).catch(err => {
       if (!mounted.current) return;
@@ -39,7 +55,7 @@ export function ProductVideoEditor({productId, title, videoUrl, onChange, onBusy
       setError(err instanceof Error ? err.message : "Không tải được thông tin video.");
     });
     return () => { mounted.current = false; xhrRef.current?.abort(); };
-  }, [productId]);
+  }, [productId, slot]);
 
   async function upload(file: File) {
     setError(""); setMessage("");
@@ -64,7 +80,7 @@ export function ProductVideoEditor({productId, title, videoUrl, onChange, onBusy
         xhr.send(file);
       });
       if (!mounted.current) return;
-      const result = await api.completeProductVideo(productId, ticket.upload_id);
+      const result = await api.completeProductVideo(productId, ticket.upload_id, slot);
       if (mounted.current) { onChange(result.video_url); setMessage("Đã lưu video sản phẩm."); }
     } catch (err) {
       if (mounted.current) {
@@ -80,14 +96,18 @@ export function ProductVideoEditor({productId, title, videoUrl, onChange, onBusy
 
   async function remove() {
     setBusy(true); onBusy(true); setError(""); setMessage("");
-    try { await api.deleteProductVideo(productId); if (mounted.current) { onChange(null); setMessage("Đã xóa video sản phẩm."); } }
+    try { await api.deleteProductVideo(productId, slot); if (mounted.current) { onChange(null); setMessage("Đã xóa video sản phẩm."); } }
     catch (err) { if (mounted.current) setError(err instanceof Error ? err.message : "Không xóa được video."); }
     finally { if (mounted.current) { setBusy(false); onBusy(false); } }
   }
 
   return <div className="space-y-3 rounded-lg border border-line p-3 text-sm" aria-busy={busy}>
-    <p className="font-medium text-forest">Video trong mô tả</p>
-    <p className="text-ink-muted">Một video MP4, tối đa 100 MB. Khách bấm xem mới tải video. Nên dùng video ngắn, nén H.264/AAC.</p>
+    <p className="font-medium text-forest">{heading ?? (onInsert ? "Video trong mô tả" : "Video sản phẩm")}</p>
+    <p className="text-ink-muted">
+      {onInsert
+        ? "Một video MP4, tối đa 100 MB. Khách bấm xem mới tải video. Nên dùng video ngắn, nén H.264/AAC."
+        : "Một video MP4, tối đa 100 MB. Video sẽ hiển thị ngay trong thanh trượt ảnh trên trang sản phẩm (khách bấm phát mới tải)."}
+    </p>
     {available === false && <p className="text-ink-muted">Chưa bật tải video. Cần cấu hình kho lưu trữ R2 trên máy chủ.</p>}
     <label className="block">
       <span className="mb-1 block">{videoUrl ? "Thay video" : "Tải video lên"}</span>
@@ -103,11 +123,17 @@ export function ProductVideoEditor({productId, title, videoUrl, onChange, onBusy
     {videoUrl && <>
       <ProductVideo key={videoUrl} src={videoUrl} title={title} />
       <div className="flex flex-wrap gap-3">
-        <button type="button" disabled={busy || inserted} onClick={onInsert} className="rounded-full border border-forest px-3 py-2 text-forest disabled:opacity-50">{inserted ? "Đã chèn vào nội dung" : "Chèn tại con trỏ trong mô tả"}</button>
+        {onInsert && (
+          <button type="button" disabled={busy || inserted} onClick={onInsert} className="rounded-full border border-forest px-3 py-2 text-forest disabled:opacity-50">{inserted ? "Đã chèn vào nội dung" : "Chèn tại con trỏ trong mô tả"}</button>
+        )}
         <button type="button" disabled={busy} onClick={() => void remove()} className="rounded-full border border-line px-3 py-2 text-danger disabled:opacity-50">Xóa video</button>
       </div>
     </>}
-    <p className="text-xs text-ink-muted">Tải, thay hoặc xóa video được lưu ngay. Dấu [video] xác định vị trí phát trong mô tả; không chèn thì video nằm cuối mô tả. Bấm Lưu thông tin để lưu vị trí.</p>
+    <p className="text-xs text-ink-muted">
+      {onInsert
+        ? "Tải, thay hoặc xóa video được lưu ngay. Dấu [video] xác định vị trí phát trong mô tả; không chèn thì video nằm đầu mô tả. Bấm Lưu thông tin để lưu vị trí."
+        : "Tải, thay hoặc xóa video được lưu ngay lập tức, không cần bấm Lưu hình ảnh."}
+    </p>
     {error && <p role="alert" className="text-danger">{error}</p>}
     {message && <p role="status" className="text-forest">{message}</p>}
   </div>;

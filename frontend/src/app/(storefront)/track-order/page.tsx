@@ -5,22 +5,28 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api, type TrackedOrderOut } from "@/lib/api-client";
 import { formatVnd } from "@/lib/format";
+import { useVisiblePolling } from "@/lib/use-visible-polling";
+import { isOrderFinished, PAYMENT_STATUS_LABEL, notifyPaymentChange } from "@/lib/order-status";
+
+type TrackingTarget = {token: string} | {code: string; phone: string};
+function readTracking(target: TrackingTarget) {
+  return "token" in target ? api.lookupOrder(target.token) : api.trackOrder(target.code, target.phone);
+}
 
 const STATUS_LABEL: Record<string, string> = {
-  pending: "Chờ xử lý",
+  pending: "Chờ xác nhận",
   confirmed: "Đã xác nhận",
-  packed: "Đã đóng gói",
-  shipped: "Đang giao",
-  delivered: "Đã giao",
+  packed: "Đã xác nhận",
+  shipped: "Đã giao vận chuyển",
+  delivered: "Hoàn thành",
   cancelled: "Đã huỷ",
 };
 
 const ORDER_STEPS = [
   { key: "pending", label: "Đặt hàng" },
-  { key: "confirmed", label: "Xác nhận" },
-  { key: "packed", label: "Đóng gói" },
-  { key: "shipped", label: "Đang giao" },
-  { key: "delivered", label: "Đã giao" },
+  { key: "confirmed", label: "Đã xác nhận" },
+  { key: "shipped", label: "Đã giao vận chuyển" },
+  { key: "delivered", label: "Hoàn thành" },
 ];
 
 export default function TrackOrderPage() {
@@ -46,15 +52,14 @@ function TrackOrderForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [order, setOrder] = useState<TrackedOrderOut | null>(null);
-  const [email, setEmail] = useState("");
-  const [notice, setNotice] = useState("");
-  async function resend(e: FormEvent) {
-    e.preventDefault(); setLoading(true); setError(""); setNotice("");
-    try { setNotice((await api.requestTrackingLink(orderCode.trim(), email.trim())).message); }
-    catch (e) { setError(e instanceof Error ? e.message : "Chưa gửi được yêu cầu."); }
-    finally { setLoading(false); }
-  }
-
+  const [trackingTarget, setTrackingTarget] = useState<TrackingTarget | null>(null);
+  useVisiblePolling(order?.order_code ?? "", !!order && !!trackingTarget && !isOrderFinished(order.status),
+    order?.payment_status === "unpaid" || order?.payment_status === "underpaid" ? 10000 : 20000,
+    async isCurrent => {
+      if (!trackingTarget) return;
+      const updated = await readTracking(trackingTarget);
+      if (isCurrent()) { if (order) notifyPaymentChange(order, updated); setOrder(updated); }
+    });
   useEffect(() => {
     const code = searchParams.get("order_code");
     const ph = searchParams.get("phone");
@@ -69,12 +74,14 @@ function TrackOrderForm() {
       setError(!orderCode.trim() ? "Vui lòng nhập mã đơn hàng." : "Vui lòng nhập số điện thoại đặt hàng.");
       return;
     }
+    setTrackingTarget(null);
     setLoading(true);
     setError("");
     setOrder(null);
     try {
       const data = await api.trackOrder(orderCode.trim(), phone.trim());
       setOrder(data);
+      setTrackingTarget({code: orderCode.trim(), phone: phone.trim()});
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không tra cứu được đơn");
     } finally {
@@ -87,14 +94,16 @@ function TrackOrderForm() {
     const code = searchParams.get("order_code"), ph = searchParams.get("phone");
     if (token || (code && ph)) {
       setLoading(true);
-      const request = token ? api.lookupOrder(token) : api.trackOrder(code!, ph!);
-      request.then(setOrder).catch(err => setError(err instanceof Error ? err.message : "Không tra cứu được đơn")).finally(() => setLoading(false));
+      const target: TrackingTarget = token ? {token} : {code: code!, phone: ph!};
+      readTracking(target).then(updated => { setOrder(updated); setTrackingTarget(target); })
+        .catch(err => setError(err instanceof Error ? err.message : "Không tra cứu được đơn")).finally(() => setLoading(false));
     } else {
       const lastOrder = sessionStorage.getItem("pethome_latest_order_id");
       if (lastOrder) {
         setLoading(true);
         api.getOrder(lastOrder).then(o => {
           setOrderCode(o.order_code); setPhone(o.customer_phone);
+          setTrackingTarget({code: o.order_code, phone: o.customer_phone});
           return api.trackOrder(o.order_code, o.customer_phone);
         }).then(setOrder).catch(() => {}).finally(() => setLoading(false));
       }
@@ -152,8 +161,6 @@ function TrackOrderForm() {
               {loading ? "Đang tra cứu…" : "Tra cứu"}
             </button>
           </form>
-          <details className="mt-5 text-sm"><summary className="cursor-pointer text-forest">Cần liên kết tra cứu mới?</summary><form onSubmit={resend} className="mt-3 space-y-3"><p className="text-xs leading-6 text-ink-muted">Nhập mã đơn ở trên và email đã dùng khi đặt hàng. Liên kết mới chỉ được gửi tới email nhận đơn.</p><label className="block">Email nhận đơn<input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="mt-1 block w-full rounded-lg border border-line bg-surface p-2" /></label><button disabled={loading || orderCode.trim().length < 6} className="rounded-full border border-forest px-4 py-2 text-forest disabled:opacity-40">Gửi liên kết mới</button></form></details>
-          {notice && <p role="status" className="mt-3 text-sm text-forest">{notice}</p>}
 
           <div className="mt-5 flex items-center justify-between text-xs text-ink-muted">
             <span>Ví dụ: AB12CD34EF</span>
@@ -183,16 +190,20 @@ function TrackOrderForm() {
               </span>
             </div>
 
+            <div role="status" aria-live="polite" className="mt-3 text-sm text-forest">
+              {PAYMENT_STATUS_LABEL[order.payment_status] ?? "Đang kiểm tra thanh toán"}
+            </div>
+            {!isOrderFinished(order.status) && <p className="mt-2 text-xs text-ink-muted">Thông tin đơn hàng tự cập nhật khi bạn đang xem trang.</p>}
             <Timeline status={order.status} cancelReason={order.cancel_reason} />
 
             <dl className="mt-8 space-y-3 border-t border-line pt-6 text-sm">
               <Row label="Mã đơn" value={order.order_code} mono />
-              <Row label="Thanh toán" value={({unpaid: "Chưa thanh toán", paid: "Đã thanh toán", underpaid: "Cần kiểm tra số tiền", overpaid: "Đã nhận tiền, cần đối chiếu khoản dư"} as Record<string, string>)[order.payment_status] ?? "Đang kiểm tra"} />
+              <Row label="Thanh toán" value={PAYMENT_STATUS_LABEL[order.payment_status] ?? "Đang kiểm tra"} />
               <Row label="Người nhận" value={order.customer_name} />
-              <Row label="SĐT" value={order.customer_phone_masked} />
+              <Row label="SĐT" value={order.customer_phone || order.customer_phone_masked} />
               <Row
                 label="Địa chỉ"
-                value={order.shipping_address?.street_address || [
+                value={order.shipping_address?.full_address || order.shipping_address?.street_address || [
                   order.shipping_address?.street,
                   order.shipping_address?.ward,
                   order.shipping_address?.district,
@@ -252,7 +263,8 @@ function Timeline({ status, cancelReason }: { status: string; cancelReason?: str
     );
   }
 
-  const activeIndex = ORDER_STEPS.findIndex((s) => s.key === status);
+  const normalizedStatus = status === "packed" ? "confirmed" : status;
+  const activeIndex = ORDER_STEPS.findIndex((s) => s.key === normalizedStatus);
 
   return (
     <div className="relative mt-8">

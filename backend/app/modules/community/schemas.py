@@ -385,7 +385,7 @@ class AdoptionCreateIn(BaseModel):
     applicant_name: str = Field(min_length=2, max_length=150)
     applicant_phone: str = Field(pattern=r"^\+?[0-9]{9,15}$")
     applicant_address: str = Field(min_length=5, max_length=1000)
-    living_condition: str = Field(min_length=10, max_length=2000)
+    living_condition: str = Field(default="", max_length=2000)
 
 
 class AdoptionOut(BaseModel):

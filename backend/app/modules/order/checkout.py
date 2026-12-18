@@ -23,7 +23,6 @@ from app.models.user import CustomerAddress, User
 from app.modules.cart import service as cart_service
 from app.modules.catalog.combo_utils import (
     ComponentSpec,
-    compute_combo_unit_weight_grams,
     expand_checkout_line,
     load_combo_specs_map,
     validate_combo_print_texts,
@@ -514,20 +513,10 @@ def line_snapshot(lines: list[ResolvedLine]) -> list[dict]:
 
 async def price_lines(session, lines: list[ResolvedLine], body, user_id):
     subtotal = sum(line.variant.price * line.qty for line in lines)
-    weight = sum(
-        (
-            compute_combo_unit_weight_grams(line.components)
-            if getattr(line.product, "is_combo", False)
-            else line.variant.weight_grams
-        )
-        * line.qty
-        for line in lines
-    )
     from app.modules.catalog.shipping_settings import shop_shipping_fees
 
-    base_fee, per_kg_fee = await shop_shipping_fees(session)
-    # Shop-configured customer fee, not a fabricated quote from a real carrier.
-    shipping_fee = base_fee + max(1, (weight + 999) // 1000) * per_kg_fee
+    base_fee, _per_kg_fee = await shop_shipping_fees(session)
+    shipping_fee = base_fee
 
     discount_amount = 0
     shipping_discount = 0

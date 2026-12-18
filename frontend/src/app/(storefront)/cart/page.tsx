@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ProductCard } from "@/components/ProductCard";
 import { api, type CartDto, type CategoryDto, type ProductDto } from "@/lib/api-client";
 import { formatVnd } from "@/lib/format";
+import { isDefaultVariantTitle } from "@/lib/product-display";
 
 const PET_EMOJI: Record<string, string> = {
   dog: "🐕",
@@ -172,7 +173,9 @@ export default function CartPage() {
               </Link>
               <div>
                 <Link href={`/p/${item.product_slug}`} className="font-medium text-ink hover:text-forest">{item.product_name}</Link>
-                {!item.is_combo && <p className="text-sm text-ink/70">{item.title}</p>}
+                {!item.is_combo && !isDefaultVariantTitle(item.title) && (
+                  <p className="text-sm text-ink/70">{item.title}</p>
+                )}
                 {item.print_text && (
                   <p className="mt-0.5 text-sm text-forest">
                     Nội dung in: <span className="font-medium text-ink">{item.print_text}</span>

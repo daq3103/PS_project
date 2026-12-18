@@ -1,8 +1,12 @@
 import { notify } from "./notifications";
 
 export const ORDER_STATUS_LABEL: Record<string, string> = {
-  pending: "Chờ xác nhận", confirmed: "Đã xác nhận", packed: "Đã đóng gói",
-  shipped: "Đang giao", delivered: "Đã giao", cancelled: "Đã hủy",
+  pending: "Chờ xác nhận",
+  confirmed: "Đã xác nhận",
+  packed: "Đã xác nhận",
+  shipped: "Đã giao vận chuyển",
+  delivered: "Hoàn thành",
+  cancelled: "Đã hủy",
 };
 
 export const PAYMENT_STATUS_LABEL: Record<string, string> = {

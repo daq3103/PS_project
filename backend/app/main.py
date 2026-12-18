@@ -27,6 +27,7 @@ from app.modules.catalog.policies import admin_router as admin_policies_router
 from app.modules.catalog.policies import router as policies_router
 from app.modules.catalog.router import router as catalog_router
 from app.modules.catalog.shipping_settings import router as shop_shipping_router
+from app.modules.catalog.theme_settings import router as site_theme_router
 from app.modules.community.admin_router import router as community_admin_router
 from app.modules.community.guards import CommunityMiddleware
 from app.modules.community.router import router as community_router
@@ -83,6 +84,7 @@ app.include_router(home_banner_router)
 app.include_router(policies_router)
 app.include_router(admin_policies_router)
 app.include_router(shop_shipping_router)
+app.include_router(site_theme_router)
 app.include_router(auth_router)
 app.include_router(address_router)
 app.include_router(cart_router)

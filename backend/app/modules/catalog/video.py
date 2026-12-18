@@ -2,6 +2,7 @@
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -27,6 +28,7 @@ router = APIRouter(prefix="/admin/products", tags=["catalog"])
 MAX_VIDEO_BYTES = 100_000_000  # 100 MB, decimal units as shown in the UI.
 UPLOAD_SECONDS = 1800
 TEMP_PREFIX = "product-video-tmp/"
+VideoSlot = Literal["description", "gallery"]
 
 
 def video_url(key: str) -> str:
@@ -116,6 +118,7 @@ async def cleanup(storage: S3Storage, *keys: str | None):
 
 @router.get("/{product_id}/video", response_model=VideoStatusOut)
 async def video_status(product_id: UUID, response: Response,
+                       slot: VideoSlot = "description",
                        _user: User = Depends(require_warehouse_or_owner),
                        session: AsyncSession = Depends(get_db)):
     product = await service.get_product(session, product_id)
@@ -125,7 +128,8 @@ async def video_status(product_id: UUID, response: Response,
     except ValueError:
         available = False
     response.headers["Cache-Control"] = "private, no-store"
-    return VideoStatusOut(video_url=product.video_url, upload_available=available, max_bytes=MAX_VIDEO_BYTES)
+    current_url = product.gallery_video_url if slot == "gallery" else product.video_url
+    return VideoStatusOut(video_url=current_url, upload_available=available, max_bytes=MAX_VIDEO_BYTES)
 
 
 @router.post("/{product_id}/video/uploads", response_model=VideoStartOut, status_code=201)
@@ -153,6 +157,7 @@ async def start_upload(product_id: UUID, body: VideoStartIn,
 
 @router.post("/{product_id}/video/uploads/{upload_id}/complete", response_model=VideoOut)
 async def complete_upload(product_id: UUID, upload_id: UUID,
+                          slot: VideoSlot = "description",
                           user: User = Depends(require_warehouse_or_owner),
                           session: AsyncSession = Depends(get_db)):
     await service.get_product(session, product_id)
@@ -173,14 +178,18 @@ async def complete_upload(product_id: UUID, upload_id: UUID,
         raise HTTPException(422, "Video không hợp lệ. Chỉ nhận MP4 tối đa 100 MB, đúng dung lượng khai báo.")
     # Copy to an immutable key, so a still-valid upload URL cannot overwrite a published video.
     key = "product-videos/" + str(product_id) + "/" + secrets.token_urlsafe(24) + ".mp4"
-    previous, temporary = product.video_storage_key, pending.storage_key
+    previous = product.gallery_video_storage_key if slot == "gallery" else product.video_storage_key
+    temporary = pending.storage_key
     try:
         await run_in_threadpool(copy_video, storage, temporary, key)
         # Validate the copy as well; the signed staging URL may still be in use.
         copied_size, copied_type, copied_prefix = await run_in_threadpool(object_info, storage, key)
         if (copied_size, copied_type, copied_prefix) != (size, content_type, prefix):
             raise HTTPException(422, "Video đã thay đổi trong lúc xử lý. Hãy tải lại.")
-        product.video_storage_key = key
+        if slot == "gallery":
+            product.gallery_video_storage_key = key
+        else:
+            product.video_storage_key = key
         await session.delete(pending)
         await session.flush()
         result = VideoOut(video_url=video_url(key))
@@ -194,14 +203,19 @@ async def complete_upload(product_id: UUID, upload_id: UUID,
 
 
 @router.delete("/{product_id}/video", status_code=204)
-async def delete_video(product_id: UUID, _user: User = Depends(require_warehouse_or_owner),
+async def delete_video(product_id: UUID,
+                       slot: VideoSlot = "description",
+                       _user: User = Depends(require_warehouse_or_owner),
                        session: AsyncSession = Depends(get_db)):
     await service.get_product(session, product_id)
     product = await session.scalar(select(Product).where(Product.id == product_id).with_for_update().execution_options(populate_existing=True))
-    previous = product.video_storage_key
+    previous = product.gallery_video_storage_key if slot == "gallery" else product.video_storage_key
     if previous:
         storage = configured_storage()
-        product.video_storage_key = None
+        if slot == "gallery":
+            product.gallery_video_storage_key = None
+        else:
+            product.video_storage_key = None
         await session.flush()
         await session.commit()
         await cleanup(storage, previous)

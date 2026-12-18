@@ -37,7 +37,7 @@ export function actionFeedback(path: string, method: string, requestBody?: BodyI
   if (p.endsWith("/totp/verify")) return success("Đã bật xác thực hai bước.");
   if (p === "/api/v1/admin/home-banners/images") return info("Đã tải ảnh. Bấm Lưu banner để cập nhật trang chủ.");
   if (p === "/api/v1/admin/home-banners") return success("Đã lưu banner trang chủ.");
-  if (p === "/api/v1/checkout/quote") return info("Đã kiểm tra tổng tiền. Xem lại báo giá rồi xác nhận đặt hàng.");
+  if (p === "/api/v1/checkout/quote") return null;
   if (p === "/api/v1/checkout") {
     if (data.status === "cancelled") return info("Đơn hàng đã hủy.");
     if ((data.payment_method ?? input.payment_method) === "cod") return success("Đặt hàng thành công. Bạn có thể theo dõi trạng thái đơn.");
@@ -48,15 +48,17 @@ export function actionFeedback(path: string, method: string, requestBody?: BodyI
   if (/\/cart\/items(?:\/[^/]+)?$/.test(p)) return success(method === "POST" ? "Đã thêm sản phẩm vào giỏ hàng." : method === "DELETE" ? "Đã xóa sản phẩm khỏi giỏ hàng." : "Đã cập nhật số lượng trong giỏ hàng.");
   if (/\/me\/addresses(?:\/[^/]+)?$/.test(p)) return success(method === "DELETE" ? "Đã xóa địa chỉ." : input.is_default === true && Object.keys(input).length === 1 ? "Đã đặt địa chỉ mặc định." : "Đã lưu địa chỉ nhận hàng.");
   if (/\/orders\/[^/]+\/cancel$/.test(p)) return success("Đã hủy đơn hàng. Khoản tiền đã nhận sẽ được xử lý theo quy trình đối soát/hoàn tiền.");
-  const orderActions: Record<string,string> = {confirm:"Đã xác nhận đơn hàng.",pack:"Đã ghi nhận đóng gói đơn hàng.",ship:"Đã cập nhật đơn sang đang giao.",delivered:"Đã ghi nhận giao hàng thành công.","cod-receipt":"Đã ghi nhận khoản thu COD.","manual-shipment":"Đã lưu thông tin vận đơn.",shipments:"Đã gửi yêu cầu tạo vận đơn."};
+  const orderActions: Record<string,string> = {confirm:"Đã xác nhận đơn hàng.",ship:"Đã giao đơn cho vận chuyển.",delivered:"Đã hoàn thành đơn hàng.","manual-shipment":"Đã lưu thông tin vận đơn."};
   const last = p.split("/").at(-1) || "";
   if (p.includes("/orders/") && orderActions[last]) return success(orderActions[last]);
   if (/\/video\/uploads\/[^/]+\/complete$/.test(p)) return success("Đã lưu video sản phẩm.");
   if (/\/products\/[^/]+\/video$/.test(p) && method === "DELETE") return success("Đã xóa video sản phẩm.");
   if (p.endsWith("/images/upload") || p.endsWith("/community/uploads")) return success("Đã tải ảnh lên.");
   if (p.endsWith("/receipts")) return success("Đã lưu chứng từ.");
+  if (p.includes("/admin/records/") && p.endsWith("/restore")) return success("Đã khôi phục bản ghi.");
   if (p.includes("/admin/records/")) return success("Đã xóa bản ghi khỏi danh sách quản lý.");
-  if (p.endsWith("/permissions")) return success("Đã cập nhật phân quyền nhân viên.");
+  if (p.endsWith("/permissions")) return success("Đã cập nhật phân quyền tài khoản.");
+  if (p.endsWith("/theme")) return success("Đã lưu màu chủ đạo giao diện.");
   if (p.endsWith("/stock/adjust")) return success("Đã ghi nhận điều chỉnh kho.");
   if (p.endsWith("/retry")) return info("Đã gửi yêu cầu chạy lại. Theo dõi kết quả trong Việc cần xử lý.");
   if (p.endsWith("/resolve")) return success("Đã lưu kết quả xử lý và đối soát.");
@@ -75,7 +77,9 @@ export function actionFeedback(path: string, method: string, requestBody?: BodyI
     if (!p.includes("/admin/")) return success(method === "DELETE" ? "Đã gỡ thông tin theo yêu cầu." : "Đã ghi nhận thông tin. Theo dõi kết quả xử lý trong tài khoản.");
     return success("Đã lưu thay đổi trong quản lý trạm cứu hộ.");
   }
-  const resources: Array<[RegExp,string]> = [[/\/combos(?:\/|$)/,"combo"],[/\/categories(?:\/|$)/,"danh mục"],[/\/variants(?:\/|$)/,"biến thể sản phẩm"],[/\/products(?:\/|$)/,"sản phẩm"],[/\/promotions(?:\/|$)/,"khuyến mãi"],[/\/lots(?:\/|$)/,"lô hàng"],[/\/shop-expenses(?:\/|$)/,"khoản chi"],[/\/shop\/navigation$/,"menu Shop"]];
+  if (/\/variants\/[^/]+\/restore$/.test(p)) return success("Đã khôi phục phân loại sản phẩm.");
+  if (/\/variants\/[^/]+$/.test(p) && method === "DELETE") return success(data.mode === "soft" ? "Đã ẩn phân loại vào mục Đã xóa (có thể khôi phục)." : "Đã xóa hẳn phân loại sản phẩm.");
+  const resources: Array<[RegExp,string]> = [[/\/combos(?:\/|$)/,"combo"],[/\/categories(?:\/|$)/,"danh mục"],[/\/variants(?:\/|$)/,"phân loại sản phẩm"],[/\/products(?:\/|$)/,"sản phẩm"],[/\/promotions(?:\/|$)/,"khuyến mãi"],[/\/lots(?:\/|$)/,"lô hàng"],[/\/shop-expenses(?:\/|$)/,"khoản chi"],[/\/shop\/navigation$/,"menu Shop"]];
   for (const [pattern,label] of resources) if (pattern.test(p)) return success(method === "DELETE" ? `Đã xóa ${label}.` : method === "POST" ? `Đã tạo ${label}.` : `Đã lưu ${label}.`);
   return success(method === "DELETE" ? "Đã xóa thông tin." : method === "POST" ? "Đã ghi nhận yêu cầu." : "Đã lưu thay đổi.");
 }

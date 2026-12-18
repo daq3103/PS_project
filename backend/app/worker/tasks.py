@@ -110,85 +110,6 @@ async def create_vietqr_payment_job(ctx: dict, order_id: str) -> dict:
         return {"status": "created", "qr": payment.qr_code_url}
 
 
-async def create_shipment_job(
-    ctx: dict,
-    order_id: str,
-    carrier_code: str = "mock_ghn",
-    package_count: int = 1,
-    total_weight_grams: int | None = None,
-) -> dict:
-    oid = UUID(order_id)
-    if get_settings().app_env != "development" or carrier_code != "mock_ghn":
-        raise RuntimeError("Mock shipping is disabled outside development")
-    provider = MockGHNProvider()
-    async with AsyncSessionLocal() as session:
-        order = await session.scalar(select(Order).where(Order.id == oid).with_for_update())
-        if not order:
-            return {"status": "missing_order"}
-        if order.status not in ("confirmed", "packed", "shipped"):
-            return {"status": "order_no_longer_shippable"}
-
-        existing = await session.scalar(
-            select(Fulfillment).where(
-                Fulfillment.order_id == oid,
-                Fulfillment.carrier_code == carrier_code,
-                Fulfillment.tracking_code.isnot(None),
-            )
-        )
-        if existing and existing.tracking_code:
-            await session.commit()
-            return {"status": "already_created", "tracking": existing.tracking_code}
-
-        max_attempt = await session.scalar(
-            select(func.max(Fulfillment.attempt_no)).where(
-                Fulfillment.order_id == oid,
-                Fulfillment.carrier_code == carrier_code,
-            )
-        )
-        attempt_no = int(max_attempt or 0) + 1
-
-        if total_weight_grams is not None and int(total_weight_grams) > 0:
-            weight = int(total_weight_grams)
-        else:
-            weight = await session.scalar(
-                text("""
-                    SELECT COALESCE(SUM(weight_grams_snapshot * qty), 500)
-                    FROM order_items WHERE order_id = :oid
-                """),
-                {"oid": oid},
-            )
-            weight = int(weight or 500)
-        packages = max(1, min(10, int(package_count or 1)))
-        cod = order.total_amount if order.payment_method == "cod" else 0
-
-        ship = await provider.create_shipment(
-            order_id=str(order.id),
-            shipping_address=order.shipping_address,
-            total_weight_grams=weight,
-            cod_amount=int(cod),
-            attempt_no=attempt_no,
-        )
-
-        ff = Fulfillment(
-            order_id=oid,
-            carrier_code=carrier_code,
-            tracking_code=ship["tracking_code"],
-            cod_amount=cod,
-            total_weight_grams=weight,
-            package_count=packages,
-            carrier_status=ship.get("carrier_status"),
-            internal_status=provider.map_carrier_status(
-                ship.get("carrier_status") or "ready_to_pick"
-            ),
-            label_print_url=ship.get("label_print_url"),
-            shipping_fee_charged_by_carrier=ship.get("shipping_fee_charged_by_carrier"),
-            attempt_no=attempt_no,
-        )
-        session.add(ff)
-        await session.commit()
-        return {"status": "created", "tracking": ff.tracking_code}
-
-
 async def expire_pending_reservations(ctx: dict) -> dict:
     now = datetime.now(UTC)
     expired = 0
@@ -357,7 +278,6 @@ class WorkerSettings:
         send_order_confirmation_email,
         notify_adoption_application_telegram,
         create_vietqr_payment_job,
-        create_shipment_job,
         expire_pending_reservations,
         cleanup_guest_carts,
         reenqueue_pending_jobs,

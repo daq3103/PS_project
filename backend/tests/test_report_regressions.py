@@ -33,10 +33,17 @@ async def test_dashboard_and_report_count_only_physical_stock_changes():
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row
     db.executescript("""
-        CREATE TABLE inventory_lots(id TEXT, lot_no TEXT, variant_id TEXT, qty_on_hand INT);
-        CREATE TABLE stock_movements(lot_id TEXT, qty_delta INT, reason TEXT);
-        INSERT INTO inventory_lots VALUES ('a','SEED-001','v1',10),('b','DRIFT','v2',8),('c','EMPTY','v3',0);
-        INSERT INTO stock_movements VALUES ('a',15,'initial_import'),('a',-5,'order_deduct'),('a',5,'order_release'),('b',10,'initial_import');
+        CREATE TABLE warehouse_skus(id TEXT, sku TEXT, name TEXT);
+        CREATE TABLE inventory_lots(id TEXT, lot_no TEXT, variant_id TEXT, sku_id TEXT, qty_on_hand INT);
+        CREATE TABLE stock_movements(lot_id TEXT, qty_delta INT, reason TEXT, note TEXT, created_at TEXT);
+        CREATE TABLE admin_archives(resource_kind TEXT, resource_id TEXT);
+        INSERT INTO warehouse_skus VALUES ('v1','SKU-1','Hàng 1'),('v2','SKU-2','Hàng 2'),('v3','SKU-3','Hàng 3');
+        INSERT INTO inventory_lots VALUES ('a','SEED-001','v1','v1',10),('b','DRIFT','v2','v2',8),('c','EMPTY','v3','v3',0);
+        INSERT INTO stock_movements VALUES
+            ('a',15,'initial_import',NULL,'2026-01-01'),
+            ('a',-5,'order_deduct',NULL,'2026-01-02'),
+            ('a',5,'order_release',NULL,'2026-01-03'),
+            ('b',10,'initial_import',NULL,'2026-01-01');
     """)
 
     async def execute(sql):

@@ -29,13 +29,13 @@ export default function HomePage({banners}: {banners?: HomeBannerSettings}) {
       <article className="flex flex-col rounded-3xl border border-line bg-surface p-6 md:p-8">
         <p className="text-sm font-medium text-moss">Kết nối những mái ấm</p>
         <h2 className="mt-2 font-display text-3xl text-forest">Trạm cứu hộ</h2>
-        <p className="mt-3 flex-1 leading-relaxed text-ink-muted">Cùng tìm thú cưng thất lạc, giúp bé tìm lại chủ và kết nối những bé đang chờ một gia đình yêu thương.</p>
+        <p className="mt-3 flex-1 leading-relaxed text-ink-muted">Cùng tìm thú cưng thất lạc và kết nối các bé đang cần người chăm sóc lâu dài.</p>
         {rescueEnabled ? <>
           <Link href="/tram-cuu-ho" className="mt-6 w-fit rounded-full bg-forest px-6 py-3 text-sm font-semibold text-white hover:bg-forest-deep">Khám phá Trạm cứu hộ <span aria-hidden="true">↗</span></Link>
           <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-forest">
-            <Link href="/tram-cuu-ho?post_type=lost_pet" className="hover:underline">Tìm thú lạc</Link>
-            <Link href="/tram-cuu-ho?post_type=adoption" className="hover:underline">Bé cần mái ấm</Link>
-            <Link href="/tram-cuu-ho/dang-tin" className="hover:underline">Đăng tin mất</Link>
+            <Link href="/tram-cuu-ho/bao-tin" className="hover:underline">Báo tin sự kiện</Link>
+            <Link href="/tram-cuu-ho/dang-tin" className="hover:underline">Đăng tin</Link>
+            <Link href="/tram-cuu-ho?post_type=adoption" className="hover:underline">Hồ sơ nhận nuôi</Link>
           </div>
         </> : <p role="status" className="mt-6 text-sm text-ink-muted">{rescueEnabled === null ? "Đang tải Trạm cứu hộ…" : "Trạm cứu hộ hiện chưa sẵn sàng. Bạn vui lòng quay lại sau."}</p>}
       </article>

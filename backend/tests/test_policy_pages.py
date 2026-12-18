@@ -109,7 +109,7 @@ async def test_public_policy_visibility_and_order(api_client):
     assert "[Liên hệ](/chinh-sach/lien-he)" in detail.json()["content"]
     assert (await client.get(f"{PUBLIC}/khong-co")).status_code == 404
 
-    login(app, "cskh_staff", ["customer_support"])
+    login(app, "owner")
     response = await client.put(f"{ADMIN}/doi-tra", json=payload(is_published=False, sort_order=8))
     assert response.status_code == 200
     assert response.json()["is_published"] is False
@@ -145,7 +145,9 @@ async def test_admin_policy_permissions(api_client):
     for method, url, body in methods:
         assert (await client.request(method, url, json=body)).status_code == 403
     login(app, "warehouse_staff", ["warehouse"])
-    assert (await client.get(ADMIN)).status_code == 200
+    assert (await client.get(ADMIN)).status_code == 403
+    login(app, "cskh_staff", ["customer_support"])
+    assert (await client.get(ADMIN)).status_code == 403
     login(app, "owner")
     assert (await client.get(ADMIN)).status_code == 200
 

@@ -587,7 +587,7 @@ function ComboForm({
 
         {components.length === 0 ? (
           <p className="text-xs text-ink-muted">
-            Chưa có sản phẩm nào. Tìm và bấm chọn biến thể bên dưới (tối thiểu 2 sản phẩm hoặc 1 sản phẩm số lượng ≥ 2).
+            Chưa có sản phẩm nào. Tìm và bấm chọn phân loại bên dưới (tối thiểu 2 sản phẩm hoặc 1 sản phẩm số lượng ≥ 2).
           </p>
         ) : (
           <ul className="divide-y divide-line rounded-sm border border-line bg-paper">

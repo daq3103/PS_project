@@ -582,8 +582,10 @@ async def create_adoption_request(session, post_id, user_id, data, key):
         )
     ):
         fail("Đã có hồ sơ đang xử lý hoặc bé đang chờ bàn giao")
+    payload = data.model_dump(exclude={"consent"})
+    payload["living_condition"] = ""
     row = AdoptionRequest(
-        **data.model_dump(exclude={"consent"}), post_id=post_id, user_id=user_id, status="pending", post=post
+        **payload, post_id=post_id, user_id=user_id, status="pending", post=post
     )
     session.add(row)
     await session.flush()
@@ -702,7 +704,7 @@ async def adoption_action(session, request_id, actor_id, data=None, *, withdraw=
     await notify(
         session,
         row.user_id,
-        "Hồ sơ nhận nuôi đã cập nhật: " + {"withdrawn":"đã rút", "contacted":"đã liên hệ", "approved":"đã duyệt", "completed":"đã bàn giao", "rejected":"chưa phù hợp"}.get(target, "đang xử lý") + ".",
+        "Hồ sơ nhận nuôi đã cập nhật: " + {"withdrawn":"đã rút", "contacted":"đã xác nhận", "approved":"đã liên hệ", "completed":"hoàn thành", "rejected":"chưa phù hợp"}.get(target, "đang xử lý") + ".",
         "/account/adoption-requests",
         f"adoption:{row.id}:{target}",
     )

@@ -4,9 +4,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, type StaffRoleChangeDto, type StaffUserDto } from "@/lib/api-client";
 
 const OPTIONS = [
-  { key: "platform_manage", label: "Quản lý nền tảng (không cấp quyền)", detail: "Đầy đủ chức năng Shop, trạm cứu hộ và theo dõi hệ thống; không quản lý nhân viên hoặc cấp quyền." },
-  { key: "warehouse", label: "Kho & giao hàng", detail: "Xem đơn, đóng gói, tạo vận đơn, quản lý lô hàng, điều chỉnh tồn kho và xem báo cáo bán hàng." },
-  { key: "customer_support", label: "Chăm sóc khách hàng Shop", detail: "Xem đơn và xử lý đánh giá, yêu cầu hỗ trợ của khách mua hàng." },
+  { key: "platform_manage", label: "Quản lý nền tảng", detail: "Đầy đủ chức năng Shop, trạm cứu hộ và theo dõi hệ thống; không quản lý tài khoản quản lý hoặc cấp quyền." },
+  { key: "warehouse", label: "Quản lý sản phẩm - kho", detail: "Đơn hàng, kho, sản phẩm & giá, danh mục, menu/banner Shop và mã khuyến mãi; không cấp quyền hay cài đặt hệ thống." },
+  { key: "customer_support", label: "Chăm sóc khách hàng", detail: "Xem đơn và xử lý đánh giá, yêu cầu hỗ trợ của khách mua hàng." },
   { key: "rescue_manage", label: "Quản lý trạm cứu hộ", detail: "Hồ sơ bé, tiếp nhận, phân công, nơi chăm sóc, kiểm duyệt tin và bàn giao nhận nuôi." },
   { key: "rescue_care", label: "Chăm sóc cứu hộ", detail: "Chỉ xem và cập nhật các bé, tin báo hoặc công việc được giao." },
   { key: "rescue_finance", label: "Tài chính cứu hộ", detail: "Sổ thu chi, đối soát và đề nghị chi riêng của trạm; không tự đọc hồ sơ chăm sóc." },
@@ -39,7 +39,7 @@ export default function AdminStaffPage() {
       setAllowed(true);
       const [people, history] = await Promise.all([api.adminStaffUsers(), api.adminStaffChanges()]);
       if (active) { setUsers(people); setChanges(history); }
-    }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Không tải được danh sách nhân viên."); })
+    }).catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : "Không tải được danh sách phân quyền."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
@@ -78,21 +78,21 @@ export default function AdminStaffPage() {
     } finally { setBusy(false); }
   }
 
-  if (loading) return <p className="text-ink-muted">Đang tải quyền nhân viên…</p>;
-  if (!allowed) return <p role="alert" className="text-danger">Chỉ quản trị viên được quản lý quyền nhân viên.</p>;
+  if (loading) return <p className="text-ink-muted">Đang tải danh sách phân quyền…</p>;
+  if (!allowed) return <p role="alert" className="text-danger">Chỉ quản trị viên được quản lý phân quyền.</p>;
 
   const changed = selected && [...draft].sort().join(",") !== [...selected.staff_permissions].sort().join(",");
 
   return <div className="mx-auto max-w-6xl space-y-6">
     <header>
-      <h1 className="font-display text-3xl text-forest">Nhân viên & quyền</h1>
+      <h1 className="font-display text-3xl text-forest">Phân quyền quản lý</h1>
       <p className="mt-2 max-w-3xl text-sm text-ink-muted">Chọn tài khoản đã đăng ký và cấp các nhóm quyền phù hợp. Quyền Shop và Trạm cứu hộ được cấp riêng; người này cần đăng nhập lại sau khi đổi quyền.</p>
     </header>
 
     <div className="grid gap-3 md:grid-cols-2">{OPTIONS.map(option => <div key={option.key} className="rounded-xl border border-line bg-surface p-4">
       <h2 className="font-semibold text-forest">{option.label}</h2><p className="mt-1 text-sm text-ink-muted">{option.detail}</p>
     </div>)}</div>
-    <p className="text-sm text-ink-muted">Quản trị viên có toàn bộ quyền và có thể quản lý sản phẩm, khuyến mãi, thống kê, nhân viên. Quyền quản trị viên không thể cấp tại trang này.</p>
+    <p className="text-sm text-ink-muted">Quản trị viên có toàn bộ quyền và có thể quản lý sản phẩm, khuyến mãi, thống kê và phân quyền tài khoản. Quyền quản trị viên không thể cấp tại trang này.</p>
 
     {error && <p role="alert" className="rounded-lg border border-danger/30 bg-danger/5 p-3 text-sm text-danger">{error}</p>}
     {message && <p role="status" className="rounded-lg border border-forest/30 bg-forest/5 p-3 text-sm text-forest">{message}</p>}
@@ -105,13 +105,13 @@ export default function AdminStaffPage() {
           <input id="staff-search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Tên tài khoản, họ tên, email hoặc số điện thoại" className="min-w-0 flex-1 rounded-lg border border-line bg-paper px-3 py-2 text-sm" />
           <button type="submit" className="rounded-full bg-forest px-5 py-2 text-sm font-medium text-white">Tìm kiếm</button>
         </form>
-        <p className="mt-2 text-xs text-ink-muted">{searched ? `Kết quả cho “${searched}”` : "Đang hiển thị nhân viên hiện có. Tìm theo tên tài khoản, họ tên, email hoặc số điện thoại để thêm người mới."}</p>
+        <p className="mt-2 text-xs text-ink-muted">{searched ? `Kết quả cho “${searched}”` : "Đang hiển thị các tài khoản quản lý hiện có. Tìm theo tên tài khoản, họ tên, email hoặc số điện thoại để thêm người mới."}</p>
         <div className="mt-4 space-y-2">{users.length ? users.map(person => <button key={person.id} type="button" onClick={() => choose(person)} aria-pressed={selected?.id === person.id} className={`w-full rounded-lg border p-3 text-left transition ${selected?.id === person.id ? "border-forest bg-forest/5" : "border-line hover:border-forest"}`}>
           <span className="block font-medium">{person.full_name}{!person.is_active && <span className="ml-2 text-xs text-danger">Đã khóa</span>}</span>
           {person.username && <span className="mt-0.5 block break-all text-sm">@{person.username}</span>}
           <span className="mt-0.5 block break-all text-xs text-ink-muted">{person.email ?? person.phone ?? "Chưa có thông tin liên hệ"}</span>
           <span className="mt-1 block text-xs text-forest">{person.role === "owner" ? "Quản trị viên" : permissionLabel(person.staff_permissions)}</span>
-        </button>) : <p className="rounded-lg bg-paper p-4 text-sm text-ink-muted">{searched ? "Không tìm thấy tài khoản phù hợp." : "Chưa có nhân viên. Tìm một tài khoản khách hàng để cấp quyền."}</p>}</div>
+        </button>) : <p className="rounded-lg bg-paper p-4 text-sm text-ink-muted">{searched ? "Không tìm thấy tài khoản phù hợp." : "Chưa có tài khoản quản lý nào. Tìm một tài khoản khách hàng để cấp quyền."}</p>}</div>
       </section>
 
       <section className="h-fit rounded-xl border border-line bg-surface p-4 sm:p-5">

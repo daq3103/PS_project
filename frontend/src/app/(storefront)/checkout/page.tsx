@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useEffect, useId, useRef, useState } from "react";
+import { FormEvent, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   api,
   type CartItemDto,
@@ -34,13 +34,19 @@ function newIdempotencyKey(storageKey: string): string {
 }
 
 export default function CheckoutPage() {
-  return <Suspense fallback={<p>Đang tải thanh toán…</p>}><CheckoutRoute /></Suspense>;
+  return (
+    <Suspense fallback={<p>Đang tải thanh toán…</p>}>
+      <CheckoutRoute />
+    </Suspense>
+  );
 }
+
 function CheckoutRoute() {
   const query = useSearchParams().toString();
   return <CheckoutForm key={query} query={query} />;
 }
-function CheckoutForm({query}: {query: string}) {
+
+function CheckoutForm({ query }: { query: string }) {
   const params = new URLSearchParams(query);
   const resumeId = params.get("order_id");
   const variantId = params.get("buy_now");
@@ -53,7 +59,10 @@ function CheckoutForm({query}: {query: string}) {
     initialPrint.combo_print_texts ?? {},
   );
   const [directPrintError, setDirectPrintError] = useState("");
-  const storageKey = direct ? `pethome_pending_checkout:buy-${variantId}-${qty}` : "pethome_pending_checkout";
+  const storageKey = direct
+    ? `pethome_pending_checkout:buy-${variantId}-${qty}`
+    : "pethome_pending_checkout";
+
   const [selection, setSelection] = useState<{
     name: string;
     title: string;
@@ -73,28 +82,35 @@ function CheckoutForm({query}: {query: string}) {
       setSelectionError("Thông tin mua ngay không hợp lệ. Vui lòng chọn lại sản phẩm.");
       return;
     }
-    api.getProductBySlug(productSlug).then(product => {
-      const variant = product.variants.find(v => v.id === variantId && v.is_active);
-      if (product.status !== "active" || !variant || variant.cached_available_qty < qty) {
-        throw new Error("Sản phẩm không còn đủ số lượng. Vui lòng chọn lại.");
-      }
-      if (alive) {
-        setSelection({
-          name: product.name,
-          title: variant.title,
-          price: variant.price,
-          isCombo: Boolean(product.is_combo),
-          requiresPrintText: Boolean(product.requires_print_text),
-          printTextMaxLength: product.print_text_max_length ?? 30,
-          comboComponents: product.combo_components ?? [],
-        });
-      }
-    }).catch(e => { if (alive) setSelectionError(e instanceof Error ? e.message : "Không tải được sản phẩm."); });
-    return () => { alive = false; };
+    api
+      .getProductBySlug(productSlug)
+      .then((product) => {
+        const variant = product.variants.find((v) => v.id === variantId && v.is_active);
+        if (product.status !== "active" || !variant || variant.cached_available_qty < qty) {
+          throw new Error("Sản phẩm không còn đủ số lượng. Vui lòng chọn lại.");
+        }
+        if (alive) {
+          setSelection({
+            name: product.name,
+            title: variant.title,
+            price: variant.price,
+            isCombo: Boolean(product.is_combo),
+            requiresPrintText: Boolean(product.requires_print_text),
+            printTextMaxLength: product.print_text_max_length ?? 30,
+            comboComponents: product.combo_components ?? [],
+          });
+        }
+      })
+      .catch((e) => {
+        if (alive) setSelectionError(e instanceof Error ? e.message : "Không tải được sản phẩm.");
+      });
+    return () => {
+      alive = false;
+    };
   }, [direct, variantId, productSlug, qty]);
 
   const [idempotencyKey, setIdempotencyKey] = useState(() => newIdempotencyKey(storageKey));
-  const edited = useRef({name: false, phone: false, email: false, address: false});
+  const edited = useRef({ name: false, phone: false, email: false, address: false });
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -110,40 +126,83 @@ function CheckoutForm({query}: {query: string}) {
   const [addressError, setAddressError] = useState("");
   const [result, setResult] = useState<CheckoutResponse | null>(null);
   const [quote, setQuote] = useState<CheckoutQuote | null>(null);
+  const [quoting, setQuoting] = useState(false);
   const [promo, setPromo] = useState("");
+  const [promoError, setPromoError] = useState("");
+  const [sessionReady, setSessionReady] = useState(false);
   const [onlineAvailable, setOnlineAvailable] = useState(false);
   const [paymentPrepared, setPaymentPrepared] = useState(false);
+
   useEffect(() => {
-    if (resumeId) { api.getOrder(resumeId).then(setResult).catch(e => setError(e instanceof Error ? e.message : "Không tải được đơn hàng.")); return; }
+    if (resumeId) {
+      api
+        .getOrder(resumeId)
+        .then(setResult)
+        .catch((e) => setError(e instanceof Error ? e.message : "Không tải được đơn hàng."));
+      return;
+    }
     const pending = sessionStorage.getItem(storageKey);
-    if (pending) api.recoverCheckout(pending).then(order => {
-      setResult(order);
-      if (!direct) window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
-      sessionStorage.removeItem(storageKey);
-      sessionStorage.setItem("pethome_latest_order_id", order.id);
-    }).catch(() => {});
+    if (pending) {
+      api
+        .recoverCheckout(pending)
+        .then((order) => {
+          setResult(order);
+          if (!direct) {
+            window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
+          }
+          sessionStorage.removeItem(storageKey);
+          sessionStorage.setItem("pethome_latest_order_id", order.id);
+        })
+        .catch(() => {});
+    }
   }, [direct, resumeId, storageKey]);
 
-  useEffect(() => { api.checkoutMethods().then(r => setOnlineAvailable(r.methods.some(m => m.id === "vietqr" && m.available))).catch(() => {}); }, []);
+  useEffect(() => {
+    api
+      .checkoutMethods()
+      .then((r) => setOnlineAvailable(r.methods.some((m) => m.id === "vietqr" && m.available)))
+      .catch(() => {});
+  }, []);
+
   const [paymentSyncError, setPaymentSyncError] = useState("");
-  const waitingForPayment = !!result && result.payment_method === "vietqr" && result.status === "pending"
+  const waitingForPayment =
+    !!result
+    && result.payment_method === "vietqr"
+    && result.status === "pending"
     && !["paid", "overpaid", "refunded"].includes(result.payment_status);
-  useVisiblePolling(result?.id ?? "", waitingForPayment, result?.qr_code_url ? 3000 : 1000, async isCurrent => {
-    if (!result) return;
-    try {
-      const response = await api.getOrderPayment(result.id);
-      if (!isCurrent()) return;
-      if (response.payment_status) notifyPaymentChange(result, response);
-      setPaymentSyncError("");
-      setPaymentPrepared(Boolean(response.checkout_url));
-      setResult(current => current?.id === result.id ? {
-        ...current, status: response.order_status ?? current.status, payment_status: response.payment_status ?? current.payment_status,
-        reservation_expires_at: response.reservation_expires_at, qr_code_url: response.qr_code_url,
-      } : current);
-    } catch {
-      if (isCurrent()) setPaymentSyncError("Chưa cập nhật được kết quả. Hệ thống sẽ tự kiểm tra lại khi có kết nối.");
-    }
-  });
+
+  useVisiblePolling(
+    result?.id ?? "",
+    waitingForPayment,
+    result?.qr_code_url ? 3000 : 1000,
+    async (isCurrent) => {
+      if (!result) return;
+      try {
+        const response = await api.getOrderPayment(result.id);
+        if (!isCurrent()) return;
+        if (response.payment_status) notifyPaymentChange(result, response);
+        setPaymentSyncError("");
+        setPaymentPrepared(Boolean(response.checkout_url));
+        setResult((current) =>
+          current?.id === result.id
+            ? {
+                ...current,
+                status: response.order_status ?? current.status,
+                payment_status: response.payment_status ?? current.payment_status,
+                reservation_expires_at: response.reservation_expires_at,
+                qr_code_url: response.qr_code_url,
+              }
+            : current,
+        );
+      } catch {
+        if (isCurrent()) {
+          setPaymentSyncError(
+            "Chưa cập nhật được kết quả. Hệ thống sẽ tự kiểm tra lại khi có kết nối.",
+          );
+        }
+      }
+    },
+  );
 
   useEffect(() => {
     let active = true;
@@ -152,35 +211,157 @@ function CheckoutForm({query}: {query: string}) {
       try {
         me = await api.me();
         if (!active) return;
+        setSessionReady(true);
       } catch {
         return;
       }
       if (!direct && !resumeId) {
-        api.getCart().then(c => { if (active) setCartSummaryItems(c.items); }).catch(() => {});
+        api
+          .getCart()
+          .then((c) => {
+            if (active) setCartSummaryItems(c.items);
+          })
+          .catch(() => {});
       }
       const user = me.user;
       if (!user) return;
       if (!edited.current.name) setName(user.full_name || "");
       if (!edited.current.phone) setPhone(user.phone || "");
-      if (!edited.current.email) { setEmail(user.email || ""); setQuote(null); }
+      if (!edited.current.email) setEmail(user.email || "");
       try {
         const addrs = await api.listAddresses();
         if (!active) return;
-        const saved = addrs.find(a => a.is_default) ?? addrs[0];
+        const saved = addrs.find((a) => a.is_default) ?? addrs[0];
         if (!saved) return;
         if (!edited.current.name) setName(saved.recipient_name || user.full_name || "");
         if (!edited.current.phone) setPhone(saved.recipient_phone || user.phone || "");
         if (!edited.current.address) prefillRegion(saved.province_name, saved.district_name);
-        if (!edited.current.address) setAddress(saved.full_address || [saved.street_address, saved.ward_name, saved.district_name, saved.province_name].filter(Boolean).join(", "));
-        setQuote(null);
+        if (!edited.current.address) {
+          setAddress(
+            saved.full_address
+              || [saved.street_address, saved.ward_name, saved.district_name, saved.province_name]
+                .filter(Boolean)
+                .join(", "),
+          );
+        }
       } catch {
-        // Address book failure must not discard the profile or redirect a signed-in customer.
+        // Ignore address book failure
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [prefillRegion, direct, resumeId]);
 
-  function validateDirectPrint(): { ok: true; print_text?: string; combo_print_texts?: Record<string, string> } | { ok: false } {
+  const fallbackSubtotal = useMemo(() => {
+    if (direct) return selection ? selection.price * qty : 0;
+    return cartSummaryItems.reduce(
+      (sum, item) => sum + (item.unit_price != null ? item.unit_price * item.qty : 0),
+      0,
+    );
+  }, [direct, selection, qty, cartSummaryItems]);
+
+  // Background live pricing preview whenever region, promo, or items are ready
+  const shippingFieldsJson = JSON.stringify(region.shippingFields);
+  useEffect(() => {
+    if (!sessionReady || result || resumeId) return;
+    if (!region.province && !region.catalogError) {
+      setQuote(null);
+      return;
+    }
+    if (direct && (!selection || !variantId)) return;
+    if (!direct && cartSummaryItems.length === 0) return;
+
+    let previewDirectItems:
+      | Array<{
+          variant_id: string;
+          qty: number;
+          print_text?: string;
+          combo_print_texts?: Record<string, string>;
+        }>
+      | undefined;
+
+    if (direct && variantId && selection) {
+      if (!selection.isCombo && selection.requiresPrintText) {
+        const cleaned = sanitizeClientPrintText(directPrintText) || "Preview";
+        previewDirectItems = [{ variant_id: variantId, qty, print_text: cleaned }];
+      } else if (selection.isCombo) {
+        const reqComps = selection.comboComponents.filter((c) => c.requires_print_text);
+        if (reqComps.length > 0) {
+          const map: Record<string, string> = {};
+          for (const c of reqComps) {
+            map[c.component_id] =
+              sanitizeClientPrintText(directComboPrintTexts[c.component_id] ?? "") || "Preview";
+          }
+          previewDirectItems = [{ variant_id: variantId, qty, combo_print_texts: map }];
+        } else {
+          previewDirectItems = [{ variant_id: variantId, qty }];
+        }
+      } else {
+        previewDirectItems = [{ variant_id: variantId, qty }];
+      }
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setQuoting(true);
+      setPromoError("");
+      api
+        .quoteCheckout({
+          idempotency_key: idempotencyKey,
+          customer_name: name.trim() || "Khách hàng",
+          customer_phone: !contactPhoneError(phone) ? phone.trim() : "0901234567",
+          shipping_address: JSON.parse(shippingFieldsJson),
+          payment_method: paymentMethod,
+          promo_code: promo.trim() || undefined,
+          items: previewDirectItems,
+        })
+        .then((qRes) => {
+          if (!cancelled) {
+            setQuote(qRes);
+            setPromoError("");
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            if (promo.trim()) {
+              setPromoError(err instanceof Error ? err.message : "Mã giảm giá không hợp lệ.");
+            }
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setQuoting(false);
+        });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    sessionReady,
+    result,
+    resumeId,
+    region.province,
+    region.catalogError,
+    shippingFieldsJson,
+    promo,
+    paymentMethod,
+    direct,
+    variantId,
+    qty,
+    selection,
+    directPrintText,
+    directComboPrintTexts,
+    cartSummaryItems.length,
+    idempotencyKey,
+    name,
+    phone,
+  ]);
+
+  function validateDirectPrint():
+    | { ok: true; print_text?: string; combo_print_texts?: Record<string, string> }
+    | { ok: false } {
     if (!direct || !selection) return { ok: true };
     if (!selection.isCombo) {
       if (!selection.requiresPrintText) return { ok: true };
@@ -192,7 +373,7 @@ function CheckoutForm({query}: {query: string}) {
       setDirectPrintError("");
       return { ok: true, print_text: cleaned };
     }
-    const reqComps = selection.comboComponents.filter(c => c.requires_print_text);
+    const reqComps = selection.comboComponents.filter((c) => c.requires_print_text);
     if (reqComps.length === 0) return { ok: true };
     const outMap: Record<string, string> = {};
     for (const c of reqComps) {
@@ -210,8 +391,11 @@ function CheckoutForm({query}: {query: string}) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (!region.catalogError && !region.province) {
-      setQuote(null);
-      setError(region.provinces.length ? "Vui lòng chọn tỉnh/thành phố." : "Đang tải danh mục tỉnh/thành phố. Vui lòng chờ.");
+      setError(
+        region.provinces.length
+          ? "Vui lòng chọn tỉnh/thành phố."
+          : "Đang tải danh mục tỉnh/thành phố. Vui lòng chờ.",
+      );
       e.currentTarget.querySelector<HTMLSelectElement>('[name="shipping_province"]')?.focus();
       return;
     }
@@ -219,29 +403,41 @@ function CheckoutForm({query}: {query: string}) {
     const invalidPhone = contactPhoneError(phone);
     const invalidAddress = deliveryAddressError(address);
     const emailControl = (e.currentTarget as HTMLFormElement).elements.namedItem("customer_email");
-    const invalidEmail = emailControl instanceof HTMLInputElement && emailControl.validity.typeMismatch
-      ? "Vui lòng nhập địa chỉ email hợp lệ." : "";
+    const invalidEmail =
+      emailControl instanceof HTMLInputElement && emailControl.validity.typeMismatch
+        ? "Vui lòng nhập địa chỉ email hợp lệ."
+        : "";
     setEmailError(invalidEmail);
-    setNameError(invalidName); setPhoneError(invalidPhone); setAddressError(invalidAddress);
+    setNameError(invalidName);
+    setPhoneError(invalidPhone);
+    setAddressError(invalidAddress);
     setError("");
     const issues = [invalidName, invalidPhone, invalidEmail, invalidAddress].filter(Boolean);
     if (issues.length) {
-      setQuote(null);
-      notify(issues.length > 1 ? `Có ${issues.length} mục cần kiểm tra. Vui lòng sửa các ô được đánh dấu bên dưới.` : issues[0], "error", "checkout-validation");
-      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus());
+      notify(
+        issues.length > 1
+          ? `Có ${issues.length} mục cần kiểm tra. Vui lòng sửa các ô được đánh dấu bên dưới.`
+          : issues[0],
+        "error",
+        "checkout-validation",
+      );
+      requestAnimationFrame(() =>
+        document.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus(),
+      );
       return;
     }
-    if (direct && !selection) { notify(selectionError || "Đang tải sản phẩm. Vui lòng chờ.", "error"); return; }
+    if (direct && !selection) {
+      notify(selectionError || "Đang tải sản phẩm. Vui lòng chờ.", "error");
+      return;
+    }
     const directPrint = validateDirectPrint();
     if (!directPrint.ok) {
-      setQuote(null);
       return;
     }
     dismissNoticeByKey("checkout-validation");
     setLoading(true);
     setError("");
     try {
-      // Establish the guest cookie and CSRF token before quoting or placing an order.
       await api.me();
       const body = {
         idempotency_key: idempotencyKey,
@@ -265,77 +461,130 @@ function CheckoutForm({query}: {query: string}) {
               ]
             : undefined,
       };
-      if (!quote) {
-        setQuote(await api.quoteCheckout(body));
-        return;
-      }
+      const freshQuote = await api.quoteCheckout(body);
+      setQuote(freshQuote);
       sessionStorage.setItem(storageKey, idempotencyKey);
-      const out = await api.checkout({...body, quote_id: quote.quote_id});
+      const out = await api.checkout({ ...body, quote_id: freshQuote.quote_id });
       sessionStorage.removeItem(storageKey);
       if (direct && variantId) saveBuyNowPrintData(variantId, null);
       sessionStorage.setItem("pethome_latest_order_id", out.id);
       setResult(out);
-      if (!direct) window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
+      if (!direct) {
+        window.dispatchEvent(new CustomEvent("petshop:cart", { detail: { item_count: 0 } }));
+      }
     } catch (err) {
       if (err instanceof Error && err.message.includes("không còn hợp lệ")) {
         sessionStorage.removeItem(storageKey);
         setIdempotencyKey(newIdempotencyKey("__fresh__"));
       }
       setError(err instanceof Error ? err.message : "Không đặt được đơn");
-      setQuote(null);
     } finally {
       setLoading(false);
     }
   }
 
-  if (resumeId && !result) return <div className="mx-auto max-w-lg"><p role={error ? "alert" : "status"}>{error || "Đang tải thanh toán của đơn hàng…"}</p><Link href="/account/orders" className="mt-4 inline-block text-forest underline">Về đơn hàng của tôi</Link></div>;
+  if (resumeId && !result) {
+    return (
+      <div className="mx-auto max-w-lg">
+        <p role={error ? "alert" : "status"}>
+          {error || "Đang tải thanh toán của đơn hàng…"}
+        </p>
+        <Link href="/account/orders" className="mt-4 inline-block text-forest underline">
+          Về đơn hàng của tôi
+        </Link>
+      </div>
+    );
+  }
 
   if (result && waitingForPayment) {
-    return <section aria-label="Thanh toán bằng mã QR" className="mx-auto max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-7">
-      <h1 className="font-display text-3xl text-forest">Quét mã để thanh toán</h1>
-      <p className="mt-3 text-sm text-ink-muted">Đơn đang chờ thanh toán. Trang sẽ tự chuyển sang xác nhận thành công sau khi nhận được kết quả từ ngân hàng.</p>
-      <p className="mt-5 text-center text-sm text-ink-muted">Số tiền cần thanh toán</p>
-      <p className="mt-1 text-center text-2xl font-semibold text-forest">{formatVnd(result.total_amount)}</p>
-      {result.qr_code_url ? <div className="mt-4 rounded-xl border border-line bg-white p-4">
-        <img src={result.qr_code_url} alt="Mã QR VietQR" className="mx-auto max-h-72 max-w-full w-auto" />
-        <p className="mt-3 text-center text-sm text-ink-muted">Mở ứng dụng ngân hàng và quét mã để thanh toán đúng số tiền.</p>
-      </div> : <p role="status" className="mt-5 rounded-xl bg-paper p-4 text-center text-sm text-ink-muted">{paymentPrepared ? "Đơn này chưa có mã QR để hiển thị. Vui lòng liên hệ shop để được hỗ trợ thanh toán." : "Đang tạo mã QR thanh toán… Mã sẽ tự hiển thị tại đây."}</p>}
-      <p role="status" aria-live="polite" className="mt-4 text-center text-sm text-forest">{PAYMENT_STATUS_LABEL[result.payment_status] ?? "Chưa thanh toán"} · Đang chờ ngân hàng xác nhận</p>
-      {paymentSyncError && <p role="status" className="mt-3 text-sm text-danger">{paymentSyncError}</p>}
-      <p className="mt-4 text-center text-sm text-ink-muted">Mã đơn: <strong className="font-mono text-ink">{result.order_code}</strong></p>
-      {result.items && result.items.length > 0 && (
-        <ConfirmedOrderItemsList items={result.items} />
-      )}
-      {result.reservation_expires_at && <p className="mt-2 text-center text-xs text-ink-muted">Thanh toán trước {new Date(result.reservation_expires_at).toLocaleString("vi-VN")}</p>}
-      <p className="mt-4 text-center text-xs text-ink-muted">Nếu đã chuyển khoản, vui lòng chờ kết quả cập nhật trước khi thanh toán lại.</p>
-    </section>;
+    return (
+      <section
+        aria-label="Thanh toán bằng mã QR"
+        className="mx-auto max-w-lg rounded-2xl border border-line bg-surface p-5 sm:p-7"
+      >
+        <h1 className="font-display text-3xl text-forest">Quét mã để thanh toán</h1>
+        <p className="mt-2 text-sm text-ink-muted">
+          Trang tự chuyển sang xác nhận thành công ngay sau khi nhận thanh toán.
+        </p>
+        <p className="mt-5 text-center text-sm text-ink-muted">Số tiền cần thanh toán</p>
+        <p className="mt-1 text-center text-2xl font-semibold text-forest">
+          {formatVnd(result.total_amount)}
+        </p>
+        {result.qr_code_url ? (
+          <div className="mt-4 rounded-xl border border-line bg-white p-4">
+            <img
+              src={result.qr_code_url}
+              alt="Mã QR thanh toán"
+              className="mx-auto max-h-72 w-auto max-w-full"
+            />
+            <p className="mt-3 text-center text-sm text-ink-muted">
+              Mở ứng dụng ngân hàng và quét mã để thanh toán đúng số tiền.
+            </p>
+          </div>
+        ) : (
+          <p role="status" className="mt-5 rounded-xl bg-paper p-4 text-center text-sm text-ink-muted">
+            {paymentPrepared
+              ? "Đơn này chưa có mã QR để hiển thị. Vui lòng liên hệ shop để được hỗ trợ."
+              : "Đang tạo mã QR thanh toán…"}
+          </p>
+        )}
+        <p role="status" aria-live="polite" className="mt-4 text-center text-sm text-forest">
+          {PAYMENT_STATUS_LABEL[result.payment_status] ?? "Chưa thanh toán"} · Đang chờ xác nhận
+        </p>
+        {paymentSyncError && (
+          <p role="status" className="mt-3 text-sm text-danger">
+            {paymentSyncError}
+          </p>
+        )}
+        <p className="mt-4 text-center text-sm text-ink-muted">
+          Mã đơn: <strong className="font-mono text-ink">{result.order_code}</strong>
+        </p>
+        {result.items && result.items.length > 0 && <ConfirmedOrderItemsList items={result.items} />}
+        {result.reservation_expires_at && (
+          <p className="mt-2 text-center text-xs text-ink-muted">
+            Thanh toán trước {new Date(result.reservation_expires_at).toLocaleString("vi-VN")}
+          </p>
+        )}
+      </section>
+    );
   }
 
   if (result) {
     const online = result.payment_method !== "cod";
-    const title = result.status === "cancelled" ? "Đơn hàng đã hủy" : !online ? "Đặt hàng thành công"
-      : result.payment_status === "paid" ? "Thanh toán thành công"
-      : result.payment_status === "overpaid" ? "Đã nhận tiền, cần đối chiếu khoản dư"
-      : result.payment_status === "refunded" ? "Đơn hàng đã hoàn tiền" : "Đơn hàng đang được xử lý";
+    const title =
+      result.status === "cancelled"
+        ? "Đơn hàng đã hủy"
+        : !online
+          ? "Đặt hàng thành công"
+          : result.payment_status === "paid"
+            ? "Thanh toán thành công"
+            : result.payment_status === "overpaid"
+              ? "Đã nhận tiền, cần đối chiếu khoản dư"
+              : result.payment_status === "refunded"
+                ? "Đơn hàng đã hoàn tiền"
+                : "Đơn hàng đang được xử lý";
     return (
       <div className="mx-auto max-w-lg">
         <h1 className="font-display text-3xl text-forest">{title}</h1>
         <p className="mt-3 text-ink-muted">
-          Mã đơn:{" "}
-          <strong className="font-mono text-lg text-ink">{result.order_code}</strong>
+          Mã đơn: <strong className="font-mono text-lg text-ink">{result.order_code}</strong>
         </p>
         <p role="status" aria-live="polite" className="mt-1 text-sm text-ink-muted">
-          Thanh toán {result.payment_method === "vietqr" ? "VietQR" : "COD"}:{" "}
+          Thanh toán {result.payment_method === "vietqr" ? "QR / Chuyển khoản" : "COD"}:{" "}
           {PAYMENT_STATUS_LABEL[result.payment_status] ?? "Đang kiểm tra"}
         </p>
-        <p className="mt-1 text-sm text-ink-muted">Trạng thái đơn: {ORDER_STATUS_LABEL[result.status] ?? result.status}</p>
+        <p className="mt-1 text-sm text-ink-muted">
+          Trạng thái đơn: {ORDER_STATUS_LABEL[result.status] ?? result.status}
+        </p>
         <p className="mt-1 text-sm font-medium text-ink">{formatVnd(result.total_amount)}</p>
-        {result.items && result.items.length > 0 && (
-          <ConfirmedOrderItemsList items={result.items} />
-        )}
+        {result.items && result.items.length > 0 && <ConfirmedOrderItemsList items={result.items} />}
         <div className="mt-8 flex flex-wrap gap-3 text-sm">
           <Link
-            href={result.tracking_token ? `/track-order#token=${encodeURIComponent(result.tracking_token)}` : `/track-order?order_code=${encodeURIComponent(result.order_code)}&phone=${encodeURIComponent(result.customer_phone ?? phone)}`}
+            href={
+              result.tracking_token
+                ? `/track-order#token=${encodeURIComponent(result.tracking_token)}`
+                : `/track-order?order_code=${encodeURIComponent(result.order_code)}&phone=${encodeURIComponent(result.customer_phone ?? phone)}`
+            }
             className="rounded-full bg-forest px-4 py-2 font-medium text-white hover:bg-forest-deep"
           >
             Theo dõi đơn
@@ -354,23 +603,28 @@ function CheckoutForm({query}: {query: string}) {
 
   return (
     <div className="mx-auto max-w-lg">
-      <h1 className="font-display text-3xl">Thanh toán</h1>
-      <p className="mt-2 text-sm text-ink-muted">
-        Kiểm tra thông tin nhận hàng trước khi đặt. Bạn có thể sửa thông tin được điền sẵn.{" "}
-        <Link href="/cart" className="text-moss hover:underline">
-          Quay lại giỏ
+      <div className="flex items-baseline justify-between gap-3">
+        <h1 className="font-display text-3xl">Thanh toán</h1>
+        <Link href="/cart" className="text-sm text-moss hover:underline">
+          ← Giỏ hàng
         </Link>
-      </p>
+      </div>
 
       {direct && (
-        <section className="mt-5 rounded-2xl border border-line bg-surface p-4" aria-live="polite">
+        <section className="mt-4 rounded-2xl border border-line bg-surface p-4" aria-live="polite">
           {selection ? (
             <div className="space-y-1.5">
-              <p className="font-medium">{selection.name}</p>
-              <p className="text-sm text-ink-muted">
-                {!selection.isCombo ? `${selection.title} · ` : ""}Số lượng: {qty} ·{" "}
-                {formatVnd(selection.price * qty)}
-              </p>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-medium">{selection.name}</p>
+                  <p className="text-sm text-ink-muted">
+                    {!selection.isCombo ? `${selection.title} · ` : ""}SL: {qty}
+                  </p>
+                </div>
+                <span className="shrink-0 font-medium text-ink">
+                  {formatVnd(selection.price * qty)}
+                </span>
+              </div>
               {selection.isCombo && selection.comboComponents.length > 0 && (
                 <ul className="space-y-0.5 text-xs text-ink-muted">
                   {selection.comboComponents.map((comp) => {
@@ -388,8 +642,9 @@ function CheckoutForm({query}: {query: string}) {
                   })}
                 </ul>
               )}
-              {!selection.isCombo && selection.requiresPrintText && (
-                directPrintText.trim() ? (
+              {!selection.isCombo &&
+                selection.requiresPrintText &&
+                (directPrintText.trim() ? (
                   <p className="text-sm text-forest">
                     Nội dung in: <span className="font-medium text-ink">{directPrintText}</span>
                   </p>
@@ -405,16 +660,16 @@ function CheckoutForm({query}: {query: string}) {
                         onChange={(e) => {
                           setDirectPrintText(e.target.value);
                           setDirectPrintError("");
-                          setQuote(null);
                         }}
                         className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-1.5 text-sm outline-none focus:border-forest"
                       />
                     </label>
                   </div>
-                )
-              )}
+                ))}
               {selection.isCombo &&
-                directReqPrintComps.some((c) => !(directComboPrintTexts[c.component_id] ?? "").trim()) && (
+                directReqPrintComps.some(
+                  (c) => !(directComboPrintTexts[c.component_id] ?? "").trim(),
+                ) && (
                   <div className="space-y-2 pt-1">
                     {directReqPrintComps.map((c) => (
                       <label key={c.component_id} className="block text-sm font-medium text-ink">
@@ -428,9 +683,11 @@ function CheckoutForm({query}: {query: string}) {
                           value={directComboPrintTexts[c.component_id] ?? ""}
                           onChange={(e) => {
                             const val = e.target.value;
-                            setDirectComboPrintTexts((prev) => ({ ...prev, [c.component_id]: val }));
+                            setDirectComboPrintTexts((prev) => ({
+                              ...prev,
+                              [c.component_id]: val,
+                            }));
                             setDirectPrintError("");
-                            setQuote(null);
                           }}
                           className="mt-1 w-full rounded-lg border border-line bg-paper px-3 py-1.5 text-sm outline-none focus:border-forest"
                         />
@@ -453,8 +710,8 @@ function CheckoutForm({query}: {query: string}) {
       )}
 
       {!direct && cartSummaryItems.length > 0 && (
-        <section className="mt-5 rounded-2xl border border-line bg-surface p-4 text-sm">
-          <h2 className="font-medium text-forest">Tóm tắt đơn hàng</h2>
+        <section className="mt-4 rounded-2xl border border-line bg-surface p-4 text-sm">
+          <h2 className="font-medium text-forest">Sản phẩm ({cartSummaryItems.length})</h2>
           <ul className="mt-2 divide-y divide-line">
             {cartSummaryItems.map((item) => (
               <li key={item.id} className="py-2 first:pt-0 last:pb-0">
@@ -474,7 +731,8 @@ function CheckoutForm({query}: {query: string}) {
                     {item.is_combo && item.combo_components && item.combo_components.length > 0 && (
                       <ul className="mt-1 space-y-0.5 text-xs text-ink-muted">
                         {item.combo_components.map((comp) => {
-                          const cText = comp.print_text ?? item.combo_print_texts?.[comp.component_id];
+                          const cText =
+                            comp.print_text ?? item.combo_print_texts?.[comp.component_id];
                           return (
                             <li key={comp.component_id}>
                               • {comp.product_name} × {comp.qty * item.qty}
@@ -499,81 +757,192 @@ function CheckoutForm({query}: {query: string}) {
         </section>
       )}
 
-      <form noValidate onSubmit={onSubmit} onChange={() => setQuote(null)} className="mt-8 space-y-4">
+      <form noValidate onSubmit={onSubmit} className="mt-5 space-y-4">
         <fieldset disabled={loading} className="space-y-4">
-        <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
-          <h2 className="font-display text-lg text-forest">Thông tin nhận hàng</h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-            <Field label="Họ tên" value={name} onChange={value => { edited.current.name = true; setName(value); if (nameError) setNameError(value.trim() ? "" : "Vui lòng nhập họ tên người nhận."); }} required error={nameError} maxLength={150} />
-            <Field label="Số điện thoại" value={phone} onChange={value => { edited.current.phone = true; setPhone(value); if (phoneError) setPhoneError(contactPhoneError(value)); }} required type="tel" error={phoneError} maxLength={20} />
-          </div>
-          <div className="mt-4">
-            <Field label="Email" name="customer_email" value={email} onChange={value => { edited.current.email = true; setEmail(value); setEmailError(""); }} optional type="email" error={emailError} maxLength={255} />
-            <p className="mt-2 text-xs text-ink-muted">Dùng để nhận xác nhận và liên kết theo dõi đơn hàng.</p>
-          </div>
-          <div className="mt-4">
-            <CheckoutRegion region={region} onChange={() => setQuote(null)} />
-            <Field label="Địa chỉ nhận hàng" value={address} onChange={value => { edited.current.address = true; setAddress(value); if (addressError) setAddressError(deliveryAddressError(value)); }} required error={addressError} maxLength={255} />
-            <p className="mt-2 text-xs leading-relaxed text-ink-muted">Nên ghi số nhà, đường, phường/xã để giao hàng thuận tiện. Nếu đã đăng nhập và chưa có địa chỉ lưu, địa chỉ này sẽ được lưu vào tài khoản.</p>
-          </div>
-          <div className="mt-4 max-w-xs">
-            <Field label="Mã giảm giá" value={promo} onChange={setPromo} optional />
-          </div>
-        </section>
+          <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
+            <h2 className="font-display text-lg text-forest">Thông tin nhận hàng</h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+              <Field
+                label="Họ tên"
+                value={name}
+                onChange={(value) => {
+                  edited.current.name = true;
+                  setName(value);
+                  if (nameError) setNameError(value.trim() ? "" : "Vui lòng nhập họ tên người nhận.");
+                }}
+                required
+                error={nameError}
+                maxLength={150}
+              />
+              <Field
+                label="Số điện thoại"
+                value={phone}
+                onChange={(value) => {
+                  edited.current.phone = true;
+                  setPhone(value);
+                  if (phoneError) setPhoneError(contactPhoneError(value));
+                }}
+                required
+                type="tel"
+                error={phoneError}
+                maxLength={20}
+              />
+            </div>
+            <div className="mt-3">
+              <CheckoutRegion region={region} onChange={() => {}} />
+              <Field
+                label="Địa chỉ cụ thể (số nhà, tên đường, phường/xã)"
+                value={address}
+                onChange={(value) => {
+                  edited.current.address = true;
+                  setAddress(value);
+                  if (addressError) setAddressError(deliveryAddressError(value));
+                }}
+                required
+                error={addressError}
+                maxLength={255}
+              />
+            </div>
+            <div className="mt-3">
+              <Field
+                label="Email nhận thông báo đơn"
+                name="customer_email"
+                value={email}
+                onChange={(value) => {
+                  edited.current.email = true;
+                  setEmail(value);
+                  setEmailError("");
+                }}
+                optional
+                type="email"
+                error={emailError}
+                maxLength={255}
+              />
+            </div>
+          </section>
 
-        <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
-        <fieldset className="space-y-2 text-sm">
-          <legend className="font-medium text-forest">Hình thức thanh toán</legend>
-          <label className="flex cursor-pointer items-center gap-2">
-            <input
-              type="radio"
-              name="payment"
-              checked={paymentMethod === "cod"}
-              onChange={() => setPaymentMethod("cod")}
-            />
-            COD — thanh toán khi nhận hàng
-          </label>
-          {onlineAvailable && <label className="flex cursor-pointer items-center gap-2">
-            <input
-              type="radio"
-              name="payment"
-              checked={paymentMethod === "vietqr"}
-              onChange={() => setPaymentMethod("vietqr")}
-            />
-            Thanh toán online qua payOS
-          </label>}
-        </fieldset>
-        </section>
+          <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm">
+            <fieldset className="space-y-2.5 text-sm">
+              <legend className="font-medium text-forest">Hình thức thanh toán</legend>
+              <label
+                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${
+                  paymentMethod === "cod"
+                    ? "border-forest bg-forest/5"
+                    : "border-line bg-paper hover:border-forest/40"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === "cod"}
+                  onChange={() => setPaymentMethod("cod")}
+                />
+                <span className="font-medium text-ink">COD — Thanh toán khi nhận hàng</span>
+              </label>
+              {onlineAvailable && (
+                <label
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition ${
+                    paymentMethod === "vietqr"
+                      ? "border-forest bg-forest/5"
+                      : "border-line bg-paper hover:border-forest/40"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="payment"
+                    checked={paymentMethod === "vietqr"}
+                    onChange={() => setPaymentMethod("vietqr")}
+                  />
+                  <span className="font-medium text-ink">Chuyển khoản nhanh qua mã QR</span>
+                </label>
+              )}
+            </fieldset>
+          </section>
 
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        {quote && <section aria-label="Chi tiết thanh toán" className="space-y-2 rounded-2xl border border-line bg-paper p-4 text-sm" aria-live="polite">
-          <p className="flex justify-between"><span>Tiền hàng</span><span>{formatVnd(quote.subtotal_amount)}</span></p>
-          <p className="flex justify-between"><span>Giảm giá</span><span>−{formatVnd(quote.discount_amount)}</span></p>
-          <p className="flex justify-between gap-2"><span>Phí giao hàng</span><span className="text-right">
-            {quote.shipping_fee === quote.shipping_discount ? "Miễn phí giao hàng" : formatVnd(quote.shipping_fee - quote.shipping_discount)}
-          </span></p>
-          {quote.free_shipping_source && <p className="text-forest">
-            {quote.free_shipping_source === "region" ? "Áp dụng theo khu vực giao hàng." : "Áp dụng theo mã giảm giá."}
-          </p>}
-          {quote.free_shipping_remaining != null && <p className="text-forest">
-            Mua thêm {formatVnd(quote.free_shipping_remaining)} để được miễn phí giao hàng.
-          </p>}
-          <p className="flex justify-between border-t border-line pt-3 text-base font-semibold text-forest"><span>Tổng thanh toán</span><span>{formatVnd(quote.total_amount)}</span></p>
-          <p className="text-xs text-ink-muted">Báo giá có hiệu lực đến {new Date(quote.expires_at).toLocaleTimeString("vi-VN")}. Hàng được giữ sau khi đặt thành công.</p>
-        </section>}
+          <section
+            aria-label="Chi tiết thanh toán"
+            aria-live="polite"
+            className="space-y-3 rounded-2xl border border-line bg-surface p-5 text-sm shadow-sm"
+          >
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={promo}
+                onChange={(e) => {
+                  setPromo(e.target.value);
+                  setPromoError("");
+                }}
+                placeholder="Mã giảm giá (nếu có)"
+                maxLength={50}
+                className="flex-1 rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none focus:border-forest"
+              />
+            </div>
+            {promoError && <p className="text-xs text-danger">{promoError}</p>}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-full bg-forest py-2.5 text-sm font-medium text-white hover:bg-forest-deep disabled:opacity-60"
-        >
-          {loading ? "Đang xử lý…" : quote ? paymentMethod === "vietqr" ? "Xác nhận và thanh toán" : "Xác nhận đặt hàng" : "Kiểm tra tổng tiền"}
-        </button>
-        <p className="text-center text-xs leading-6 text-ink-muted">
-          Đặt hàng là bạn đồng ý với{" "}
-          <Link href="/chinh-sach/doi-tra" className="text-forest underline">Chính sách đổi trả</Link>{" "}
-          và <Link href="/chinh-sach/bao-mat" className="text-forest underline">Chính sách bảo mật</Link>.
-        </p>
+            <div className="space-y-1.5 border-t border-line pt-3">
+              <p className="flex justify-between">
+                <span className="text-ink-muted">Tiền hàng</span>
+                <span>{formatVnd(quote ? quote.subtotal_amount : fallbackSubtotal)}</span>
+              </p>
+              {quote && quote.discount_amount > 0 && (
+                <p className="flex justify-between text-forest">
+                  <span>Giảm giá</span>
+                  <span>−{formatVnd(quote.discount_amount)}</span>
+                </p>
+              )}
+              <p className="flex justify-between gap-2">
+                <span className="text-ink-muted">Phí giao hàng</span>
+                <span className="text-right">
+                  {quote
+                    ? quote.shipping_fee === quote.shipping_discount
+                      ? "Miễn phí"
+                      : formatVnd(quote.shipping_fee - quote.shipping_discount)
+                    : quoting
+                      ? "Đang tính…"
+                      : "Chọn Tỉnh/Thành để tính phí"}
+                </span>
+              </p>
+              {quote?.free_shipping_remaining != null && (
+                <p className="text-xs text-forest">
+                  Mua thêm {formatVnd(quote.free_shipping_remaining)} để được miễn phí giao hàng.
+                </p>
+              )}
+              <p className="flex justify-between border-t border-line pt-2.5 text-base font-semibold text-forest">
+                <span>Tổng thanh toán</span>
+                <span>{formatVnd(quote ? quote.total_amount : fallbackSubtotal)}</span>
+              </p>
+            </div>
+          </section>
+
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-full bg-forest py-3 text-sm font-semibold text-white shadow-sm hover:bg-forest-deep disabled:opacity-60"
+          >
+            {loading
+              ? "Đang đặt hàng…"
+              : paymentMethod === "vietqr"
+                ? "Đặt hàng & Quét mã QR"
+                : "Đặt hàng"}
+          </button>
+
+          <p className="text-center text-xs leading-6 text-ink-muted">
+            Đặt hàng là bạn đồng ý với{" "}
+            <Link href="/chinh-sach/doi-tra" className="text-forest underline">
+              Chính sách đổi trả
+            </Link>{" "}
+            và{" "}
+            <Link href="/chinh-sach/bao-mat" className="text-forest underline">
+              Chính sách bảo mật
+            </Link>
+            .
+          </p>
         </fieldset>
       </form>
     </div>
@@ -658,7 +1027,11 @@ function Field({
         onChange={(e) => onChange(e.target.value)}
         className="mt-1.5 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm outline-none transition focus:border-forest focus:ring-2 focus:ring-forest/15"
       />
-      {error && <span id={errorId} role="alert" className="mt-1 block text-danger">{error}</span>}
+      {error && (
+        <span id={errorId} role="alert" className="mt-1 block text-danger">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

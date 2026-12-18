@@ -4,11 +4,17 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { api, type ComboComponentDto } from "@/lib/api-client";
 import { sanitizeClientPrintText, type BuyNowPrintData } from "@/lib/buy-now-print";
+import {
+  isDefaultVariantTitle,
+  resolveDisplayUnit,
+  resolveSelectorLabel,
+} from "@/lib/product-display";
 import { saleInfo } from "@/lib/product-pricing";
 import { formatVnd } from "@/lib/format";
 import { AddToCartButton, useProductPurchase } from "./AddToCartButton";
 import { FreeShipZones } from "./FreeShipZones";
 import { MobileStickyBuyBar } from "./MobileStickyBuyBar";
+import { useProductVariant } from "./ProductVariantContext";
 
 type StockRow = {
   variant_id: string;
@@ -37,6 +43,10 @@ function componentDisplayName(comp: ComboComponentDto, duplicateNames: Set<strin
 export function VariantStockBox({
   productId,
   productSlug,
+  productName,
+  categorySlug,
+  categoryName,
+  selectorLabel,
   initial,
   isCombo = false,
   requiresPrintText = false,
@@ -45,14 +55,23 @@ export function VariantStockBox({
 }: {
   productId: string;
   productSlug: string;
+  productName?: string;
+  categorySlug?: string;
+  categoryName?: string;
+  selectorLabel?: string;
   initial: StockRow[];
   isCombo?: boolean;
   requiresPrintText?: boolean;
   printTextMaxLength?: number;
   comboComponents?: ComboComponentDto[];
 }) {
+  const variantCtx = useProductVariant();
   const [rows, setRows] = useState(initial);
-  const [selected, setSelected] = useState(initial.find((r) => r.is_active)?.variant_id ?? "");
+  const [localSelected, setLocalSelected] = useState(
+    initial.find((r) => r.is_active)?.variant_id ?? "",
+  );
+  const selected = variantCtx ? variantCtx.selectedVariantId : localSelected;
+  const setSelected = variantCtx ? variantCtx.setSelectedVariantId : setLocalSelected;
   const baseInputId = useId();
 
   // Print text states (single product or combo components)
@@ -97,7 +116,15 @@ export function VariantStockBox({
           data.variants.map((v) => ({
             variant_id: v.variant_id,
             title: v.title,
-            unit: v.unit,
+            unit: resolveDisplayUnit({
+              rawUnit: v.unit,
+              variantTitle: v.title,
+              isCombo,
+              categorySlug,
+              categoryName,
+              productName,
+              productSlug,
+            }),
             low_stock_threshold: v.low_stock_threshold,
             cached_available_qty: v.cached_available_qty,
             nearest_expiry_date: v.nearest_expiry_date,
@@ -115,15 +142,11 @@ export function VariantStockBox({
       alive = false;
       clearInterval(id);
     };
-  }, [productId]);
+  }, [productId, isCombo, categorySlug, categoryName, productName, productSlug]);
 
   const activeRows = rows.filter((r) => r.is_active);
   const current = activeRows.find((r) => r.variant_id === selected) ?? activeRows[0];
   const sale = current ? saleInfo(current.price, current.compare_at_price) : null;
-  const threshold = current?.low_stock_threshold ?? 5;
-  const isLowStock = Boolean(
-    current && current.cached_available_qty > 0 && current.cached_available_qty <= threshold,
-  );
 
   useEffect(() => {
     const target = inPageBuyRef.current;
@@ -274,47 +297,54 @@ export function VariantStockBox({
 
   const showStickyBar = !inPageBuyVisible && !stickySuppressed;
   const singleMaxLen = Math.max(1, Math.min(100, printTextMaxLength || 30));
+  const variantSelectorHeading = resolveSelectorLabel({
+    customLabel: selectorLabel,
+    categorySlug,
+    categoryName,
+    productName,
+    productSlug,
+    variantTitles: activeRows.map((r) => r.title),
+  });
+  const shouldShowVariantSelector =
+    !isCombo &&
+    activeRows.length > 0 &&
+    !(activeRows.length === 1 && isDefaultVariantTitle(activeRows[0].title));
 
   return (
     <>
-      <div className="mt-5 space-y-4 rounded-xl border border-line bg-surface p-4 shadow-sm md:p-5">
+      <div className="mt-2 space-y-3 rounded-xl border border-line bg-surface p-3 shadow-sm md:mt-5 md:space-y-4 md:p-5">
         {current && (
-          <div className="rounded-lg border border-line/70 bg-paper/70 p-3.5">
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <p className={`font-display text-3xl font-semibold ${sale ? "text-danger" : "text-forest"}`}>
+          <div className="rounded-lg border border-line/70 bg-paper/70 p-2.5 md:p-3.5">
+            <div className="flex flex-wrap items-baseline gap-2 md:gap-2.5">
+              <p
+                className={`font-display text-xl font-semibold md:text-3xl ${
+                  sale ? "text-danger" : "text-forest"
+                }`}
+              >
                 {formatVnd(current.price)}
               </p>
               {sale && (
-                <del className="text-sm text-ink-muted decoration-1">{formatVnd(sale.original)}</del>
+                <del className="text-xs text-ink-muted decoration-1 md:text-sm">
+                  {formatVnd(sale.original)}
+                </del>
               )}
               {sale && (
-                <span className="rounded-full bg-danger px-2.5 py-0.5 text-xs font-bold text-white">
+                <span className="rounded-full bg-danger px-2 py-0.5 text-[11px] font-bold text-white md:px-2.5 md:text-xs">
                   {sale.label}
                 </span>
               )}
             </div>
             {sale && (
-              <p className="mt-1.5 inline-flex items-center rounded-full bg-danger/10 px-2.5 py-0.5 text-xs font-semibold text-danger">
+              <p className="mt-1 inline-flex items-center rounded-full bg-danger/10 px-2 py-0.5 text-[11px] font-semibold text-danger md:mt-1.5 md:px-2.5 md:text-xs">
                 Tiết kiệm {formatVnd(sale.savings)}
               </p>
             )}
             <FreeShipZones />
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-muted">
-              {isLowStock ? (
-                <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-danger">
-                  Sắp hết – chỉ còn {current.cached_available_qty} {isCombo ? "combo" : current.unit || "cái"}
-                </span>
-              ) : current.cached_available_qty > 0 ? (
-                <span>
-                  Còn {current.cached_available_qty} {isCombo ? "combo" : `${current.unit || "cái"} · ${current.title}`}
-                </span>
-              ) : (
+            {current.cached_available_qty <= 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted md:mt-2 md:gap-2 md:text-sm">
                 <span className="font-medium text-danger">Hết hàng</span>
-              )}
-              {!isCombo && current.nearest_expiry_date ? (
-                <span>· HSD gần nhất {current.nearest_expiry_date}</span>
-              ) : null}
-            </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -344,28 +374,43 @@ export function VariantStockBox({
           </div>
         )}
 
-        <div ref={optionsAreaRef} className="space-y-4">
-          {!isCombo && (
+        <div ref={optionsAreaRef} className="space-y-3 md:space-y-4">
+          {shouldShowVariantSelector && (
             <div>
-              <p className="text-sm font-medium text-ink">Chọn loại</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {activeRows.map((r) => (
-                  <button
-                    key={r.variant_id}
-                    type="button"
-                    onClick={() => setSelected(r.variant_id)}
-                    className={`rounded-full border px-4 py-2 text-sm transition duration-200 ${
-                      current?.variant_id === r.variant_id
-                        ? "border-forest bg-forest text-white"
-                        : "border-line bg-paper text-ink hover:-translate-y-0.5 hover:border-forest/40 hover:bg-moss/5"
-                    }`}
-                    aria-pressed={current?.variant_id === r.variant_id}
-                  >
-                    {r.title.toLocaleLowerCase("vi-VN").includes(r.unit.toLocaleLowerCase("vi-VN"))
-                      ? r.title
-                      : `${r.title} · ${r.unit}`}
-                  </button>
-                ))}
+              <p className="text-xs font-medium text-ink md:text-sm">{variantSelectorHeading}</p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5 md:mt-2 md:gap-2">
+                {activeRows.map((r) => {
+                  const thumb = variantCtx?.variantThumbnails[r.variant_id];
+                  const isActive = current?.variant_id === r.variant_id;
+                  return (
+                    <button
+                      key={r.variant_id}
+                      type="button"
+                      onClick={() => setSelected(r.variant_id)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border text-xs transition duration-200 md:gap-2 md:text-sm ${
+                        thumb
+                          ? "py-1 pl-1 pr-2.5 md:py-1.5 md:pl-1.5 md:pr-3.5"
+                          : "px-3 py-1.5 md:px-4 md:py-2"
+                      } ${
+                        isActive
+                          ? "border-forest bg-forest text-white"
+                          : "border-line bg-paper text-ink hover:-translate-y-0.5 hover:border-forest/40 hover:bg-moss/5"
+                      }`}
+                      aria-pressed={isActive}
+                    >
+                      {thumb && (
+                        <img
+                          src={thumb}
+                          alt=""
+                          className={`h-5 w-5 shrink-0 rounded-full object-cover md:h-6 md:w-6 ${
+                            isActive ? "ring-1 ring-white/80" : "border border-line"
+                          }`}
+                        />
+                      )}
+                      <span>{r.title}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

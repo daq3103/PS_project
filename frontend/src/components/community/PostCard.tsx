@@ -3,13 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { CommunityPostPublicOut, PetOptions } from "@/lib/api-client";
-import { lifeLabels } from "./labels";
-
-const TYPE_LABELS: Record<string, string> = {
-  lost_pet: "Tin mất",
-  found_pet: "Tin nhặt được",
-  adoption: "Nhận nuôi",
-};
+import { lifeLabels, postTypeLabels } from "./labels";
 
 const PET_LABELS: Record<string, string> = {
   dog: "Chó",
@@ -24,27 +18,27 @@ export function PostCard({ post, options }: { post: CommunityPostPublicOut; opti
       href={`/tram-cuu-ho/${post.slug}`}
       className="group block overflow-hidden rounded-sm border border-line bg-surface transition hover:border-forest/30 hover:shadow-sm"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-forest/10">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-forest/10">
         {thumb ? (
           <Image
             unoptimized
             src={thumb.url}
             alt={post.title}
             fill
-            className="object-cover transition duration-500 group-hover:scale-105"
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
             sizes="(max-width: 768px) 100vw, 33vw"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-ink-muted">
+          <div className="flex h-full w-full items-center justify-center text-sm text-ink-muted">
             Chưa có ảnh
           </div>
         )}
         <span className="absolute left-2 top-2 rounded-full bg-forest px-2 py-1 text-xs font-medium text-white">
-          {TYPE_LABELS[post.post_type]}
+          {postTypeLabels[post.post_type] ?? "Tin cứu hộ"}
         </span>
       </div>
       <div className="p-4">
-        <p className="mb-2 text-xs font-medium text-forest">{post.lifecycle_status === "resolved" ? (post.post_type === "adoption" ? "Đã nhận nuôi" : "Đã đoàn tụ") : post.lifecycle_status === "open" && post.post_type === "adoption" ? "Chờ nhận nuôi" : lifeLabels[post.lifecycle_status]}</p>
+        <p className="mb-2 text-xs font-medium text-forest">{post.lifecycle_status === "resolved" ? (post.post_type === "adoption" ? "Đã có người chăm sóc" : "Đã đoàn tụ") : post.lifecycle_status === "open" && post.post_type === "adoption" ? "Đang tìm người chăm sóc" : lifeLabels[post.lifecycle_status]}</p>
         <p className="text-xs text-ink-muted">
           {PET_LABELS[post.pet_type]} {post.breed ? `· ${post.breed}` : ""} {post.color ? `· ${post.color}` : ""}
         </p>

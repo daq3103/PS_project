@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type DashboardOut, type OperationsReport, type UserDto } from "@/lib/api-client";
 import type { SystemReport, TrafficReport } from "@/lib/analytics";
-import { adminGroups, canManagePlatform } from "@/lib/admin-navigation";
+import { adminGroups, canManagePlatform, sidebarAdminGroups } from "@/lib/admin-navigation";
 import { BRAND } from "@/lib/brand";
 
 type CommunityMetrics = Awaited<ReturnType<typeof api.adminCommunityMetrics>>;
@@ -34,8 +34,8 @@ export default function AdminHomePage() {
       const tasks: { label: string; run: () => Promise<void> }[] = [];
       if (can("/admin/shop")) tasks.push({ label: "Shop", run: async () => { next.shop = await api.adminDashboard(); } });
       if (can("/admin/community")) tasks.push({ label: "Tin cứu hộ", run: async () => { next.community = await api.adminCommunityMetrics(); } });
+      if (can("/admin/operations")) tasks.push({ label: "Công việc chờ", run: async () => { next.operations = await api.operations(); } });
       if (canManagePlatform(current)) tasks.push(
-        { label: "Công việc chờ", run: async () => { next.operations = await api.operations(); } },
         { label: "Hệ thống", run: async () => { next.system = await api.analyticsSystem(); } },
         { label: "Lượt truy cập", run: async () => { next.traffic = await api.analyticsTraffic(1, "all"); } },
       );
@@ -55,7 +55,7 @@ export default function AdminHomePage() {
   const groups = adminGroups(user?.role, user?.staff_permissions);
   const can = (href: string) => groups.some(group => group.links.some(link => link.href === href));
   const owner = canManagePlatform(user);
-  const workGroups = groups.filter(group => !["Điều hành", "Hệ thống"].includes(group.label));
+  const workGroups = sidebarAdminGroups(user?.role, user?.staff_permissions).filter(group => !["Điều hành", "Hệ thống"].includes(group.label));
   const attention: Attention[] = [];
   if (data.shop) {
     attention.push({ label: "Đơn hàng chờ xử lý", count: data.shop.pending_orders, href: "/admin/orders?status=pending" });
@@ -64,7 +64,6 @@ export default function AdminHomePage() {
   }
   if (data.community) attention.push(
     { label: "Tin cứu hộ chờ duyệt", count: data.community.pending_posts, href: "/admin/community" },
-    { label: "Báo cáo vi phạm cần xem", count: data.community.pending_reports, href: "/admin/community/reports" },
     { label: "Công việc tin cứu hộ bị lỗi", count: data.community.failed_jobs, href: "/admin/community/metrics" },
   );
   if (data.operations) attention.push(
@@ -100,8 +99,7 @@ export default function AdminHomePage() {
       <p className="mt-3 text-xs text-ink-muted">Kiểm tra kết nối dữ liệu, bộ nhớ đệm và xử lý nền khi mở trang hoặc bấm Làm mới.</p>
     </section>}
     <section className="rounded-2xl border border-line bg-surface p-5"><h2 className="font-display text-xl text-forest">Cần xử lý</h2>
-      {loading ? <p role="status" className="mt-4 text-sm text-ink-muted">Đang kiểm tra công việc…</p> : pending.length ? <ul className="mt-3 divide-y divide-line">{pending.map(item => <li key={item.label}><Link href={item.href} className="flex items-center justify-between gap-4 py-3 text-sm hover:text-forest"><span>{item.label}</span><span className="shrink-0 rounded-full bg-forest/10 px-3 py-1 font-semibold text-forest">{count(item.count)} ↗</span></Link></li>)}</ul> : <p className="mt-4 text-sm text-ink-muted">{attention.length ? failures.length ? "Các mục đã tải chưa có việc chờ xử lý. Một số mục chưa có số liệu." : "Các mục đã kiểm tra chưa có việc chờ xử lý." : "Mở khu vực làm việc bên dưới để xem hồ sơ, lịch hẹn và việc được giao."}</p>}
-      {can("/admin/rescue/coordination") && <Link href="/admin/rescue/coordination" className="mt-4 inline-block text-sm font-medium text-forest underline">Xem lịch hẹn & công việc tại trạm</Link>}
+      {loading ? <p role="status" className="mt-4 text-sm text-ink-muted">Đang kiểm tra công việc…</p> : pending.length ? <ul className="mt-3 divide-y divide-line">{pending.map(item => <li key={item.label}><Link href={item.href} className="flex items-center justify-between gap-4 py-3 text-sm hover:text-forest"><span>{item.label}</span><span className="shrink-0 rounded-full bg-forest/10 px-3 py-1 font-semibold text-forest">{count(item.count)} ↗</span></Link></li>)}</ul> : <p className="mt-4 text-sm text-ink-muted">{attention.length ? failures.length ? "Các mục đã tải chưa có việc chờ xử lý. Một số mục chưa có số liệu." : "Các mục đã kiểm tra chưa có việc chờ xử lý." : "Mở khu vực làm việc bên dưới để xem tin và hồ sơ nhận nuôi."}</p>}
     </section>
     <section><h2 className="font-display text-xl text-forest">{owner ? "Khu vực vận hành" : "Khu vực được giao"}</h2><div className="mt-3 grid gap-4 md:grid-cols-2">{workGroups.map(group => <article key={group.label} className="rounded-2xl border border-line bg-surface p-5"><h3 className="font-display text-xl text-forest">{group.label}</h3><p className="mt-2 text-sm text-ink-muted">{group.description}</p><Link href={group.links[0].href} className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-forest/10 px-4 py-2 text-sm font-medium text-forest transition hover:bg-forest/20">Mở {group.label.toLocaleLowerCase("vi-VN")} ↗</Link><details className="mt-4 border-t border-line pt-3"><summary className="cursor-pointer rounded-lg px-3 py-2 text-sm text-ink-muted hover:bg-forest/5">Các chức năng được phép</summary><ul className="mt-3 grid gap-1 sm:grid-cols-2">{group.links.map(link => <li key={link.href}><Link href={link.href} className="block rounded-lg px-3 py-2.5 text-sm text-forest transition hover:bg-forest/10">{link.label}</Link></li>)}</ul></details></article>)}</div></section>
     {owner && <section className="flex flex-wrap gap-3 border-t border-line pt-5">{groups.find(group => group.label === "Hệ thống")?.links.slice(1).map(link => <Link key={link.href} href={link.href} className="rounded-full border border-line px-4 py-2 text-sm text-forest hover:bg-forest/5">{link.label}</Link>)}</section>}

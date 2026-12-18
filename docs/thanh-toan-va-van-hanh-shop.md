@@ -24,7 +24,7 @@ docker compose -f docker-compose.yml -f docker-compose.4gb.yml up -d --no-build 
 
 Thiếu cấu hình hoặc địa chỉ HTTPS thì lựa chọn online được ẩn; khách vẫn chọn COD. Chỉ các khóa server ở trên được dùng; không tạo `NEXT_PUBLIC_PAYOS_*`. Không sử dụng bộ mô phỏng để nhận tiền thật.
 
-Link thanh toán được worker tạo sau khi đơn đã lưu. Checkout đợi tối đa khoảng một phút để hiện liên kết. Có thể mở lại ở Đơn hàng của tôi. Nếu nhà cung cấp lỗi, vào Việc cần xử lý để xem và thử lại sau khi sửa cấu hình. Bản hiện tại xác nhận khoản thu qua webhook; đối soát polling định kỳ là đầu việc còn thiếu được ghi trong bảng đối chiếu.
+Link thanh toán được worker tạo sau khi đơn đã lưu. Checkout đợi tối đa khoảng một phút để hiện liên kết. Có thể mở lại ở Đơn hàng của tôi. Nếu nhà cung cấp lỗi, vào Việc cần xử lý để xem và thử lại sau khi sửa cấu hình. Webhook xác nhận khoản thu ngay khi payOS gửi thông báo. Worker còn đối soát tối đa 5 giao dịch đang chờ/thiếu tiền mỗi phút, trong 48 giờ gần nhất, qua phản hồi API payOS có xác thực chữ ký. Các đơn được luân phiên theo lần kiểm tra cuối để không bỏ đói đơn cũ.
 
 URL quay lại từ payOS chỉ mở trang theo dõi. Không dùng tham số `success` từ trình duyệt để ghi nhận đã trả. Quyền xem đơn được kiểm tra bằng phiên hiện tại hoặc liên kết riêng gửi trong email. Token tra cứu không được đưa vào return/cancel URL gửi sang nhà cung cấp.
 
@@ -54,3 +54,37 @@ Tác vụ được lưu trong PostgreSQL và chỉ hoàn tất sau khi hàm xử
 `backend/scripts/test_commerce_plan.py` tự tạo database `pethome_plan_test_*`, migrate, chạy pytest và xóa riêng database đó. Cần runtime có pytest/pytest-asyncio. Trong local dùng container hạn chế RAM; không chạy pytest trực tiếp trên database shop. Hai Redis dùng database 15 cho bộ test, không xóa database Redis của hệ thống.
 
 Backup trước migration ở `.local-backups/pethome-before-plan-0010.dump`. Đây là dữ liệu nội bộ có thông tin tài khoản; không commit hoặc gửi công khai. Kiểm thử khôi phục đã chạy trên database thử, không thay cho backup ngoài máy/WAL của môi trường bán thật.
+
+
+## Tự cập nhật kết quả trên giao diện
+
+Checkout đọc `GET /api/v1/orders/{order_id}/payment` mỗi 3 giây khi chờ thanh toán online. Endpoint kiểm tra quyền xem đơn và trả `payment_status`, `order_status`, `checkout_url`, `reservation_expires_at`; gửi `Cache-Control: private, no-store`. Có link thanh toán không làm dừng kiểm tra. Khi backend đã ghi nhận đủ tiền, màn hình tự đổi nhãn và ẩn link/QR thanh toán; đơn hủy cũng ẩn thao tác thanh toán.
+
+Trang theo dõi đơn và Đơn hàng của tôi tự cập nhật mỗi 10 giây khi đang chờ thanh toán, 20 giây cho các bước vận hành còn lại. Đọc theo mã đơn/số điện thoại hoặc tracking token đã được xác minh, không suy ra đã trả từ tham số `success`/`status` của URL. Khi tiếp tục thanh toán từ danh sách đơn, trình duyệt ghi nhớ đúng đơn được chọn để tra cứu khi payOS chuyển về.
+
+Chỉ kiểm tra khi tab hiển thị; tạm dừng ở tab ẩn, kiểm tra ngay khi quay lại tab hoặc mạng kết nối lại, không chạy nhiều request đồng thời. Dừng theo dõi checkout sau khi nhận tiền/hủy, dừng theo dõi vận hành khi đã giao/hủy. Lỗi mạng giữ nguyên kết quả đã xác minh và tiếp tục thử lại. Không tạo link thanh toán mới hoặc tạo giao dịch khi kiểm tra trạng thái.
+
+Webhook payOS vẫn là nguồn xác nhận khoản thu: đủ tiền tự chuyển `unpaid` → `paid` và `pending` → `confirmed`. Trả thiếu/trả dư hiển thị riêng. Đóng gói/giao/đã giao chỉ hiển thị khi backend được nhân viên hoặc tích hợp vận chuyển cập nhật, không tự đổi chỉ vì đã trả tiền.
+
+Triển khai thay đổi này cần build lại cả API và frontend:
+
+```bash
+docker compose up -d --build --no-deps fastapi-api nextjs
+```
+
+Không cần migration cho việc đồng bộ giao diện. Bộ kiểm thử API nằm ở `backend/tests/test_payment_status_api.py`; kiểm thử trình duyệt dùng API giả, không chuyển tiền thật.
+
+Trang quản trị đơn hàng và chi tiết đơn đang mở cũng tự cập nhật mỗi 10 giây khi tab hiển thị; giữ bộ lọc và dữ liệu biểu mẫu đang nhập.
+
+## Khôi phục đơn đã trả tiền nhưng chưa đồng bộ
+
+Build lại API/worker để có tính năng đối soát, rồi chạy lệnh theo mã đơn:
+
+```bash
+docker compose up -d --build --no-deps fastapi-api fastapi-worker nextjs
+docker compose exec -T fastapi-api python -m app.modules.payment.reconcile EPL3ONOL33
+```
+
+Lệnh chỉ lấy giao dịch từ API merchant payOS qua HTTPS và kiểm tra chữ ký, mã đơn, liên kết, số tiền, tổng các giao dịch. Từng mã giao dịch được dùng chung bảng chống trùng WebhookEvent với webhook. Không tạo thông báo giả, không chuyển tiền, không ghi paid dựa trên URL phía trình duyệt. Các sự kiện từng không khớp payment có thể được khôi phục nếu chính dữ liệu giao dịch khớp lại đầy đủ. Sai liên kết/số tiền/chữ ký sẽ dừng mà không ghi nhận tiền. Không in khóa hay thông tin tài khoản ngân hàng vào log. Đơn đã hủy vẫn đi vào nghiệp vụ đối soát/hoàn tiền, không tự mở lại đơn hoặc tồn kho.
+
+Sự cố kiểm tra ngày 14/11/2026: API payOS có chữ ký hợp lệ xác nhận EPL3ONOL33 đã nhận đủ 2.000 VND lúc 17:37:13 +07:00. Đã xác nhận lại webhook kênh về https://gaumeoshop.com/api/v1/webhooks/payos thành công. Đây là xác nhận cấu hình hiện tại, chưa đủ để kết luận nguyên nhân webhook trước đó bị lỡ; cần log giao nhận/thực thi trên máy chủ để xác định. Chưa chạy lệnh đối soát trên database sản xuất từ phiên phát triển.

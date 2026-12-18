@@ -127,13 +127,18 @@ test("lost/found: upload, staff approval, public privacy, resolution", async ({ 
 
 test("adoption: publish, apply, choose recipient and confirm handover", async ({ page, browser }, info) => {
   test.skip(info.project.name === "tablet", "desktop and mobile exercise full workflow");
-  const title = `QA adoption ${info.project.name} ${Date.now()}`;
+  const breed = `QA${info.project.name}${Date.now()}`;
+  const title = `Nhận nuôi mèo ${breed}`;
   const staff = await browser.newPage({ baseURL: process.env.BASE_URL || "http://localhost:3100" });
   try {
     await login(staff, seed.owner);
     await staff.goto("/admin/community/new");
-    await createFields(staff, title);
-    await staff.getByLabel("Tuổi ước tính (tháng)").fill("8");
+    await staff.getByLabel("Loài", { exact: true }).selectOption("cat");
+    await staff.getByLabel("Giống", { exact: true }).fill(breed);
+    await staff.getByLabel("Mô tả", { exact: true }).fill("Bé mèo thử nghiệm cho luồng nhận nuôi tự động.");
+    const png = await staff.screenshot();
+    await staff.locator('input[type="file"]').setInputFiles([{ name: "qa-adoption.png", mimeType: "image/png", buffer: png }]);
+    await expect(staff.getByRole("button", { name: "Xóa ảnh" })).toHaveCount(1);
     await staff.getByRole("button", { name: "Lưu tin", exact: true }).click();
     await assertNoTotpPrompt(staff);
     await expect(staff).toHaveURL(/\/admin\/community$/);
@@ -143,23 +148,22 @@ test("adoption: publish, apply, choose recipient and confirm handover", async ({
     await page.getByLabel("Họ tên", { exact: true }).fill("Người nhận QA");
     await page.getByLabel("Điện thoại", { exact: true }).fill("0902345678");
     await page.getByLabel("Địa chỉ", { exact: true }).fill("Địa chỉ chỉ dùng kiểm thử");
-    await page.getByLabel("Điều kiện sống và kinh nghiệm chăm sóc").fill("Có nhà ở và kinh nghiệm chăm sóc mèo.");
     await page.getByRole("button", { name: "Gửi hồ sơ", exact: true }).click();
     await expect(page.getByText("Đã gửi hồ sơ.", { exact: false })).toBeVisible();
     await staff.goto("/admin/community/adoptions");
     const article = staff.getByRole("article").filter({ hasText: title });
+    await article.getByRole("button", { name: "Xác nhận", exact: true }).click();
+    await assertNoTotpPrompt(staff);
+    await expect(article.getByRole("button", { name: "Đã liên hệ", exact: true })).toBeVisible();
     await article.getByRole("button", { name: "Đã liên hệ", exact: true }).click();
     await assertNoTotpPrompt(staff);
-    await expect(article.getByRole("button", { name: "Chọn người nhận", exact: true })).toBeVisible();
-    await article.getByRole("button", { name: "Chọn người nhận", exact: true }).click();
-    await assertNoTotpPrompt(staff);
-    await expect(article.getByRole("button", { name: "Xác nhận bàn giao", exact: true })).toBeVisible();
+    await expect(article.getByRole("button", { name: "Hoàn thành", exact: true })).toBeVisible();
     staff.once("dialog", dialog => dialog.accept());
-    await article.getByRole("button", { name: "Xác nhận bàn giao", exact: true }).click();
+    await article.getByRole("button", { name: "Hoàn thành", exact: true }).click();
     await assertNoTotpPrompt(staff);
-    await expect(article).toContainText("Đã bàn giao");
+    await expect(article).toContainText("Hoàn thành");
     await page.goto("/account/adoption-requests");
-    await expect(page.getByRole("article").filter({ hasText: title })).toContainText("Đã bàn giao");
+    await expect(page.getByRole("article").filter({ hasText: title })).toContainText("Hoàn thành");
     await page.screenshot({ path: info.outputPath("adoption-completed.png"), fullPage: true });
   } finally { await staff.close(); }
 });

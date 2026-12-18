@@ -50,7 +50,7 @@ FIELD_LABELS: dict[str, str] = {
     "max_discount_amount": "Giảm tối đa", "usage_limit": "Số lượt dùng tối đa",
     "usage_limit_per_user": "Số lượt mỗi khách", "starts_at": "Bắt đầu", "ends_at": "Kết thúc",
     "expires_at": "Ngày hết hạn", "lot_no": "Số lô", "lot_id": "Lô hàng", "unit_cost": "Giá nhập",
-    "expiry_date": "Hạn sử dụng", "manufactured_date": "Ngày sản xuất", "qty_delta": "Số lượng điều chỉnh",
+    "expiry_date": "Hạn sử dụng", "received_date": "Ngày nhập", "manufactured_date": "Ngày sản xuất", "qty_delta": "Số lượng điều chỉnh",
     "reason": "Lý do", "note": "Ghi chú", "amount": "Số tiền", "spent_on": "Ngày chi", "merchant": "Nơi mua",
     "category": "Nhóm", "date_from": "Từ ngày", "date_to": "Đến ngày", "tracking_code": "Mã vận đơn",
     "carrier_code": "Đơn vị vận chuyển", "package_count": "Số kiện", "total_weight_grams": "Tổng cân nặng (g)",

@@ -78,6 +78,8 @@ async def validate(session: AsyncSession, rows: list[dict]) -> list[str]:
         if not lot_no:
             errors.append(f"L{i}: lot_no empty")
         else:
+            if variant and not variant.warehouse_sku_id:
+                errors.append(f"L{i}: variant {vid} chưa liên kết SKU kho")
             exists = await session.scalar(
                 select(InventoryLot.id).where(
                     InventoryLot.variant_id == vid,
@@ -98,8 +100,11 @@ async def apply_rows(session: AsyncSession, rows: list[dict]) -> int:
     created = 0
     for row in rows:
         qty = int(row["qty"])
+        variant_id = UUID(row["variant_id"].strip())
+        variant = await session.get(ProductVariant, variant_id)
         lot = InventoryLot(
-            variant_id=UUID(row["variant_id"].strip()),
+            sku_id=variant.warehouse_sku_id,
+            variant_id=variant_id,
             lot_no=row["lot_no"].strip(),
             manufactured_date=parse_date(row.get("manufactured_date")),
             expiry_date=parse_date(row.get("expiry_date")),

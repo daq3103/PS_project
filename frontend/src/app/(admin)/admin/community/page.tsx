@@ -28,9 +28,9 @@ const LIFE_LABELS: Record<string, string> = {
 };
 
 const TYPE_LABELS: Record<string, string> = {
-  lost_pet: "Mất",
-  found_pet: "Nhặt được",
-  adoption: "Nhận nuôi",
+  lost_pet: "Cần tìm thú cưng",
+  found_pet: "Cần tìm thú cưng",
+  adoption: "Cần tìm người chăm sóc",
 };
 
 export default function AdminCommunityPage() {
@@ -165,14 +165,14 @@ export default function AdminCommunityPage() {
               <button
                 type="button"
                 onClick={() => void moderate(row.id, "approve")}
-                className="rounded-full bg-forest px-3 py-1 text-xs text-white hover:bg-forest-deep"
+                className="btn-primary px-3 py-1 text-xs"
               >
                 Duyệt
               </button>
               <button
                 type="button"
                 onClick={() => void moderate(row.id, "reject")}
-                className="rounded-full border border-line px-3 py-1 text-xs text-ink hover:bg-forest/8"
+                className="btn-danger-soft px-3 py-1 text-xs"
               >
                 Từ chối
               </button>
@@ -182,7 +182,7 @@ export default function AdminCommunityPage() {
             <button
               type="button"
               onClick={() => void moderate(row.id, "hide")}
-              className="rounded-full border border-line px-3 py-1 text-xs text-ink hover:bg-forest/8"
+              className="btn-soft px-3 py-1 text-xs"
             >
               Gỡ
             </button>
@@ -209,8 +209,14 @@ export default function AdminCommunityPage() {
           </Link>
         </div>
       )}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl text-forest">Trạm cứu hộ</h1>
+        <Link
+          href="/admin/community/new"
+          className="rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-white hover:bg-forest-deep"
+        >
+          Đăng tin tìm nhà
+        </Link>
       </div>
 
       {error && <p className="text-sm text-danger">{error}</p>}
@@ -232,9 +238,8 @@ export default function AdminCommunityPage() {
             className="rounded-sm border border-line bg-paper px-2 py-1.5 text-sm"
           >
             <option value="">Tất cả</option>
-            <option value="lost_pet">Tin mất</option>
-            <option value="found_pet">Tin nhặt được</option>
-            <option value="adoption">Nhận nuôi</option>
+            <option value="lost_pet">Cần tìm thú cưng</option>
+            <option value="adoption">Cần tìm người chăm sóc</option>
           </select>
         </FilterField>
         <FilterField label="Kiểm duyệt">
@@ -281,7 +286,10 @@ export default function AdminCommunityPage() {
         loading={loading}
         empty={error ? "Chưa tải được tin. Vui lòng thử lại." : "Không có kết quả phù hợp."}
       />
-      <div className="flex gap-3"><button disabled={!offset || loading} onClick={() => setOffset(v => Math.max(0, v - 50))} className="rounded-full border px-4 py-2 disabled:opacity-40">Trang trước</button><button disabled={posts.length < 50 || loading} onClick={() => setOffset(v => v + 50)} className="rounded-full border px-4 py-2 disabled:opacity-40">Trang sau</button></div>
+      <div className="flex gap-3">
+        <button disabled={!offset || loading} onClick={() => setOffset(v => Math.max(0, v - 50))} className="btn-soft px-4 py-2 text-sm">Trang trước</button>
+        <button disabled={posts.length < 50 || loading} onClick={() => setOffset(v => v + 50)} className="btn-soft px-4 py-2 text-sm">Trang sau</button>
+      </div>
 
       {dialog}
 
@@ -320,20 +328,20 @@ export default function AdminCommunityPage() {
                 setBusy(true);
                 try { await api.adminCommunityLifecycle(selected.id, { action, version: selected.version }); setSelected(null); await load(); }
                 catch (e) { setError(e instanceof Error ? e.message : "Không cập nhật được"); } finally { setBusy(false); }
-              }} className="rounded-full border px-4 py-2">{selected.lifecycle_status === "open" ? "Đóng tin nhận nuôi" : "Mở lại tin"}</button>}
+              }} className="btn-soft px-4 py-2 text-sm">{selected.lifecycle_status === "open" ? "Đóng tin nhận nuôi" : "Mở lại tin"}</button>}
               {selected.moderation_status === "pending" && (
                 <>
                   <button
                     type="button"
                     onClick={() => void moderate(selected.id, "approve")}
-                    className="rounded-full bg-forest px-4 py-2 text-white hover:bg-forest-deep"
+                    className="btn-primary px-4 py-2 text-sm"
                   >
                     Duyệt
                   </button>
                   <button
                     type="button"
                     onClick={() => void moderate(selected.id, "reject")}
-                    className="rounded-full border border-line px-4 py-2 text-ink hover:bg-forest/8"
+                    className="btn-danger-soft px-4 py-2 text-sm"
                   >
                     Từ chối
                   </button>
@@ -343,7 +351,7 @@ export default function AdminCommunityPage() {
                 <button
                   type="button"
                   onClick={() => void moderate(selected.id, "hide")}
-                  className="rounded-full border border-line px-4 py-2 text-ink hover:bg-forest/8"
+                  className="btn-soft px-4 py-2 text-sm"
                 >
                   Gỡ
                 </button>

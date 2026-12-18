@@ -14,7 +14,7 @@ from app.core.validation_errors import install_validation_handlers
 from app.models.catalog import Category, Product, ProductVariant
 from app.models.commerce import Promotion
 from app.models.free_shipping import FreeShippingRule
-from app.models.inventory import InventoryLot
+from app.models.inventory import InventoryLot, WarehouseSku
 from app.modules.catalog.free_shipping import (
     area_matches,
     build_free_zones,
@@ -53,7 +53,11 @@ async def item(db):
     variant = ProductVariant(product=product, sku=f"test-{suffix}", title="Mẫu", price=50_000, weight_grams=300)
     db.add(variant)
     await db.flush()
-    db.add(InventoryLot(variant_id=variant.id, lot_no="Mẫu", unit_cost=10_000, qty_initial=10, qty_on_hand=10))
+    wh_sku = WarehouseSku(id=variant.id, sku=variant.sku, name=variant.title)
+    db.add(wh_sku)
+    variant.warehouse_sku_id = wh_sku.id
+    await db.flush()
+    db.add(InventoryLot(sku_id=wh_sku.id, variant_id=variant.id, lot_no="Mẫu", unit_cost=10_000, qty_initial=10, qty_on_hand=10))
     await db.flush()
     return variant
 

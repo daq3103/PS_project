@@ -7,26 +7,18 @@ import json
 from hashlib import sha256
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import require_warehouse_or_owner
 from app.models.commerce import Order
 from app.models.fulfillment import Fulfillment
-from app.models.user import User
 from app.modules.shipping.mock_ghn import MockGHNProvider
 
 router = APIRouter(prefix="/api/v1", tags=["shipping"])
 _ghn = MockGHNProvider()
-
-
-class CreateShipmentBody(BaseModel):
-    carrier_code: str = Field(default="mock_ghn")
-    package_count: int = Field(default=1, ge=1, le=10)
 
 
 @router.post("/webhooks/ghn")
@@ -122,27 +114,3 @@ async def ghn_webhook(
     await session.flush()
     await session.commit()
     return {"status": "ok"}
-
-
-@router.post("/orders/{order_id}/shipments", status_code=status.HTTP_202_ACCEPTED)
-async def enqueue_create_shipment(
-    order_id: UUID,
-    body: CreateShipmentBody,
-    background_tasks: BackgroundTasks,
-    _staff: User = Depends(require_warehouse_or_owner),
-    session: AsyncSession = Depends(get_db),
-) -> dict[str, str]:
-    order = await session.get(Order, order_id)
-    if not order:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Đơn không tồn tại")
-    if order.status not in ("confirmed", "packed", "shipped"):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            detail="Đơn chưa sẵn sàng tạo vận đơn",
-        )
-
-    if body.carrier_code != "mock_ghn" or get_settings().app_env != "development":
-        raise HTTPException(409, "Vui lòng nhập vận đơn đã tạo với hãng vận chuyển trong trang quản lý.")
-    from app.worker.commerce_outbox import record_job
-    await record_job(session, "create_shipment", str(order_id), {"order_id": str(order_id), "carrier_code": body.carrier_code, "package_count": body.package_count})
-    return {"status": "enqueued", "order_id": str(order_id)}

@@ -26,7 +26,7 @@ export default function Page() {
       {["pending", "contacted", "approved"].includes(row.status) && <button disabled={busy === row.id} onClick={async () => {
         if (!window.confirm("Rút hồ sơ nhận nuôi này?")) return;
         setBusy(row.id); try { await api.withdrawAdoption(row.id); await load(); } catch (e) { setError(e instanceof Error ? e.message : "Không rút được"); } finally { setBusy(""); }
-      }} className="rounded-full border border-line px-4 py-2 text-sm">Rút hồ sơ</button>}
+      }} className="btn-danger-soft px-4 py-2 text-sm">Rút hồ sơ</button>}
     </article>)}
   </div>;
 }

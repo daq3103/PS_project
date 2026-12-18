@@ -7,13 +7,8 @@ import { api, type UserDto } from "@/lib/api-client";
 import { BRAND } from "@/lib/brand";
 import { useVisiblePolling } from "@/lib/use-visible-polling";
 import { AdminUserContext } from "./AdminUserContext";
-import { ADMIN_GROUPS, STAFF_PERMISSION_LABELS, activeAdminHref, adminGroups } from "@/lib/admin-navigation";
-
-const ROLE_LABELS: Record<string, string> = {
-  owner: "Quản trị viên",
-  warehouse_staff: "Nhân viên kho",
-  cskh_staff: "Nhân viên chăm sóc khách hàng",
-};
+import { ShopAdminNav } from "./ShopAdminNav";
+import { ADMIN_GROUPS, activeAdminHref, adminGroups, formatUserRoleLabel, isShopAdminPath, shopSectionForPath, sidebarAdminGroups } from "@/lib/admin-navigation";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -53,6 +48,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   const groups = adminGroups(user?.role, user?.staff_permissions);
+  const navGroups = sidebarAdminGroups(user?.role, user?.staff_permissions);
   const canViewOrders = groups.some(group => group.links.some(link => link.href === "/admin/orders"));
   const canViewAdoptions = groups.some(group => group.links.some(link => link.href === "/admin/community/adoptions"));
   useVisiblePolling(user?.id ?? "", canViewOrders, 15000, async isCurrent => {
@@ -68,28 +64,36 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   });
   const activeHref = activeAdminHref(pathname, ADMIN_GROUPS);
+  const activeShopSection = shopSectionForPath(pathname);
   const canViewPage = groups.some(group => group.links.some(link => link.href === activeHref));
   if (!loading && user && !groups.length) {
     return <main className="mx-auto max-w-xl p-8"><h1 className="text-2xl font-semibold">Bạn không có quyền truy cập quản trị.</h1><Link href="/account" className="mt-4 inline-block underline">Về tài khoản của tôi</Link></main>;
   }
-  const navigation = groups.map(group => <details key={`${group.label}:${pathname}`} open={group.label === "Điều hành" || group.links.some(link => link.href === activeHref) || (pendingAdoptions > 0 && group.links.some(link => link.href === "/admin/community/adoptions"))} className="group mb-2 rounded-xl border border-transparent open:border-line open:bg-paper" >
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-forest hover:bg-forest/5 [&::-webkit-details-marker]:hidden"><span>{group.label}</span><span aria-hidden="true" className="text-xs transition group-open:rotate-180">⌄</span></summary>
-    <ul className="space-y-1 px-1 pb-2">{group.links.map(item => {
-      const active = activeHref === item.href;
-      return <li key={item.href}><Link href={item.href} onClick={() => setMobileOpen(false)} aria-current={active ? "page" : undefined}
-        className={`block min-h-10 rounded-lg px-3 py-2.5 text-sm transition focus-visible:outline-2 focus-visible:outline-forest ${active ? "bg-forest font-semibold text-white" : "text-ink-muted hover:bg-forest/10 hover:text-forest"}`}>
-        {item.label}
-        {item.href === "/admin/orders" && pendingOrders > 0 && (
-          <span className="ml-2 rounded-full bg-honey px-2 py-0.5 text-xs font-semibold text-ink"
-            aria-label={`${pendingOrders} đơn đang chờ`}>{pendingOrders}</span>
-        )}
-        {item.href === "/admin/community/adoptions" && pendingAdoptions > 0 && (
-          <span className="ml-2 rounded-full bg-danger px-2 py-0.5 text-xs font-semibold text-white"
-            aria-label={`${pendingAdoptions} hồ sơ nhận nuôi chờ xem xét`}>{pendingAdoptions}</span>
-        )}
-      </Link></li>;
-    })}</ul>
-  </details>);
+  const navigation = navGroups.map(group => {
+    const groupActive = group.label === "Shop"
+      ? activeShopSection != null
+      : group.links.some(link => link.href === activeHref);
+    return <details key={`${group.label}:${pathname}`} open={group.label === "Điều hành" || groupActive || (pendingAdoptions > 0 && group.links.some(link => link.href === "/admin/community/adoptions"))} className="group mb-2 rounded-xl border border-transparent open:border-line open:bg-paper" >
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-forest hover:bg-forest/5 [&::-webkit-details-marker]:hidden"><span>{group.label}</span><span aria-hidden="true" className="text-xs transition group-open:rotate-180">⌄</span></summary>
+      <ul className="space-y-1 px-1 pb-2">{group.links.map(item => {
+        const active = group.label === "Shop"
+          ? activeShopSection?.label === item.label
+          : activeHref === item.href;
+        return <li key={item.href}><Link href={item.href} onClick={() => setMobileOpen(false)} aria-current={active ? "page" : undefined}
+          className={`block min-h-10 rounded-lg px-3 py-2.5 text-sm transition focus-visible:outline-2 focus-visible:outline-forest ${active ? "bg-forest font-semibold text-white" : "text-ink-muted hover:bg-forest/10 hover:text-forest"}`}>
+          {item.label}
+          {item.href === "/admin/orders" && pendingOrders > 0 && (
+            <span className="ml-2 rounded-full bg-honey px-2 py-0.5 text-xs font-semibold text-ink"
+              aria-label={`${pendingOrders} đơn đang chờ`}>{pendingOrders}</span>
+          )}
+          {item.href === "/admin/community/adoptions" && pendingAdoptions > 0 && (
+            <span className="ml-2 rounded-full bg-danger px-2 py-0.5 text-xs font-semibold text-white"
+              aria-label={`${pendingAdoptions} hồ sơ nhận nuôi chờ xem xét`}>{pendingAdoptions}</span>
+          )}
+        </Link></li>;
+      })}</ul>
+    </details>;
+  });
 
   return (
     <AdminUserContext.Provider value={user}>
@@ -107,10 +111,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <div className="space-y-1">
                 <p className="font-medium text-ink">{user.full_name}</p>
                 <p className="break-all">{user.email ?? user.phone}</p>
-                <p className="rounded-full bg-forest/10 px-2 py-0.5 text-center font-medium text-forest">
-                  {user.role === "owner" ? ROLE_LABELS.owner : "Nhân viên"}
+                <p className="rounded-lg bg-forest/10 px-2.5 py-1 text-center font-medium leading-snug text-forest">
+                  {formatUserRoleLabel(user)}
                 </p>
-                {user.role !== "owner" && <p className="leading-relaxed">{user.staff_permissions?.map(p => STAFF_PERMISSION_LABELS[p]).filter(Boolean).join(" · ")}</p>}
                 <button
                   type="button"
                   onClick={logout}
@@ -145,7 +148,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <nav id="admin-mobile-navigation" aria-label="Điều hướng quản trị" className="max-h-[75dvh] overflow-y-auto border-b border-line bg-surface px-4 py-3 md:hidden">{navigation}<Link href="/" className="block px-3 py-2 text-sm text-forest">Xem website ↗</Link><button onClick={logout} className="px-3 py-2 text-sm text-danger">Đăng xuất</button></nav>
           )}
 
-          <main className="min-w-0 flex-1 p-4 md:p-6">{loading ? <p className="text-ink-muted" role="status">Đang tải khu vực làm việc…</p> : (canViewPage || (!!user && groups.length > 0 && !activeHref)) ? children : <div className="max-w-xl rounded-2xl border border-line bg-surface p-6"><h1 className="font-display text-2xl text-forest">Bạn chưa được cấp quyền cho khu vực này</h1><p className="mt-3 text-sm text-ink-muted">Liên hệ quản trị viên nếu bạn cần nhận thêm công việc.</p><Link href="/admin" className="mt-5 inline-block text-sm font-medium text-forest underline">Về tổng quan</Link></div>}</main>
+          <main className="min-w-0 flex-1 p-4 md:p-6">{loading ? <p className="text-ink-muted" role="status">Đang tải khu vực làm việc…</p> : (canViewPage || (!!user && groups.length > 0 && !activeHref)) ? <>{isShopAdminPath(pathname) ? <ShopAdminNav /> : null}{children}</> : <div className="max-w-xl rounded-2xl border border-line bg-surface p-6"><h1 className="font-display text-2xl text-forest">Bạn chưa được cấp quyền cho khu vực này</h1><p className="mt-3 text-sm text-ink-muted">Liên hệ quản trị viên nếu bạn cần nhận thêm công việc.</p><Link href="/admin" className="mt-5 inline-block text-sm font-medium text-forest underline">Về tổng quan</Link></div>}</main>
           <footer className="flex flex-wrap gap-4 border-t border-line px-4 py-4 text-sm text-forest"><Link href="/">Trang chủ</Link><Link href="/shop">Cửa hàng</Link><Link href="/search">Tìm kiếm</Link><Link href="/cart">Giỏ hàng</Link><Link href="/tram-cuu-ho">Trạm cứu hộ</Link></footer>
         </div>
       </div>

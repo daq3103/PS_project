@@ -68,6 +68,7 @@ class Product(Base):
     short_description: Mapped[str | None] = mapped_column(String(500))
     description: Mapped[str | None] = mapped_column(Text)
     video_storage_key: Mapped[str | None] = mapped_column(Text)
+    gallery_video_storage_key: Mapped[str | None] = mapped_column(Text)
 
     @property
     def video_url(self) -> str | None:
@@ -75,6 +76,13 @@ class Product(Base):
             return None
         from app.modules.catalog.video import video_url
         return video_url(self.video_storage_key)
+
+    @property
+    def gallery_video_url(self) -> str | None:
+        if not self.gallery_video_storage_key:
+            return None
+        from app.modules.catalog.video import video_url
+        return video_url(self.gallery_video_storage_key)
 
     attributes: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
     seo_title: Mapped[str | None] = mapped_column(String(255))
@@ -92,7 +100,9 @@ class Product(Base):
 
     category: Mapped[Category] = relationship(back_populates="products")
     variants: Mapped[list[ProductVariant]] = relationship(
-        back_populates="product", cascade="all, delete-orphan"
+        back_populates="product",
+        cascade="all, delete-orphan",
+        order_by="ProductVariant.sort_order, ProductVariant.created_at, ProductVariant.id",
     )
     images: Mapped[list[ProductImage]] = relationship(
         back_populates="product", cascade="all, delete-orphan"
@@ -151,6 +161,9 @@ class ProductVariant(Base):
         UUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=False
     )
     sku: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
+    warehouse_sku_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("warehouse_skus.id", ondelete="SET NULL"), unique=True
+    )
     title: Mapped[str] = mapped_column(String(150), nullable=False)
     options: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default="{}")
     price: Mapped[int] = mapped_column(BigInteger, nullable=False)
@@ -162,6 +175,7 @@ class ProductVariant(Base):
     low_stock_threshold: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
     cached_available_qty: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     nearest_expiry_date: Mapped[date | None] = mapped_column(Date)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

@@ -1,5 +1,5 @@
-import { ShopOverview } from "@/components/admin/ShopOverview";
+import { redirect } from "next/navigation";
 
-export default function ShopInsightsPage() {
-  return <main className="space-y-5"><h1 className="font-display text-3xl text-forest">Biểu đồ & chi phí Shop</h1><ShopOverview /></main>;
+export default function ShopInsightsRedirect() {
+  redirect("/admin/shop");
 }

@@ -78,3 +78,9 @@ Pháp lý / domain / tài khoản GHN–payOS–email DNS — không chặn buil
 ## Hoạt động Trạm cứu hộ
 
 Hồ sơ bé, báo tin ở Hà Nội, chăm sóc, phân công và sổ quỹ nội bộ đã có tại khu vực Trạm cứu hộ. Xem [đối chiếu kế hoạch và hướng dẫn vận hành](docs/doi-chieu-ke-hoach-tram-cuu-ho-2026-10-27.md) để biết quyền cần cấp, cấu hình liên hệ và phần chưa hoàn thiện. Nhận đóng góp trực tuyến đang tắt. [Ảnh giao diện](PetHome-screenshots/README.md) dùng dữ liệu giả, không phải hồ sơ trạm thật.
+
+## Video trong mô tả sản phẩm
+
+Upload MP4 tối đa 100 MB trực tiếp lên R2; khách bấm mới tải/phát video. Xem [cấu hình R2 và hướng dẫn dùng](docs/video-san-pham-r2.md). Cần cấu hình bucket, domain media, CORS và build lại ứng dụng trước khi dùng thật.
+
+Thông báo thao tác và kiểm tra địa chỉ/số điện thoại: [hướng dẫn](docs/thong-bao-va-kiem-tra-du-lieu.md).

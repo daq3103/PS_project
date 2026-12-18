@@ -6,9 +6,9 @@ import { api, type CommunityPostOwnerOut } from "@/lib/api-client";
 import { PostStatusBadge } from "@/components/community/PostStatusBadge";
 
 const TYPE_LABELS: Record<string, string> = {
-  lost_pet: "Tin mất",
-  found_pet: "Tin nhặt được",
-  adoption: "Nhận nuôi",
+  lost_pet: "Cần tìm thú cưng",
+  found_pet: "Cần tìm thú cưng",
+  adoption: "Cần tìm người chăm sóc",
 };
 
 function notificationText(message: string): string {
@@ -74,7 +74,7 @@ export default function MyCommunityPostsPage() {
           href="/tram-cuu-ho/dang-tin"
           className="rounded-full bg-forest px-4 py-2 text-sm font-medium text-white hover:bg-forest-deep"
         >
-          Đăng tin mới
+          Đăng tin cần tìm thú cưng
         </Link>
       </div>
       {savedNotice && <p role="status" className="mb-4 rounded-xl bg-forest/10 p-3 text-sm text-forest">{savedNotice}</p>}

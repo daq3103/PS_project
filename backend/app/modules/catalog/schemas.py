@@ -76,14 +76,16 @@ class VariantCreate(BaseModel):
     options: dict = Field(default_factory=dict)
     price: int = Field(ge=0, description="VNĐ")
     compare_at_price: int | None = Field(default=None, ge=0)
-    weight_grams: int = Field(gt=0)
+    weight_grams: int = Field(default=500, gt=0)
     length_cm: int = Field(default=10, gt=0)
     width_cm: int = Field(default=10, gt=0)
     height_cm: int = Field(default=10, gt=0)
     low_stock_threshold: int = 5
     cached_available_qty: int = Field(default=0, ge=0)
     nearest_expiry_date: date | None = None
+    sort_order: int = 0
     is_active: bool = True
+    warehouse_sku_id: UUID | None = None
 
 
     @field_validator("compare_at_price")
@@ -108,7 +110,13 @@ class VariantUpdate(BaseModel):
     low_stock_threshold: int | None = None
     cached_available_qty: int | None = Field(default=None, ge=0)
     nearest_expiry_date: date | None = None
+    sort_order: int | None = None
     is_active: bool | None = None
+    warehouse_sku_id: UUID | None = None
+
+
+class VariantReorderIn(BaseModel):
+    variant_ids: list[UUID] = Field(min_length=1)
 
 
 class VariantOut(BaseModel):
@@ -128,7 +136,9 @@ class VariantOut(BaseModel):
     low_stock_threshold: int
     cached_available_qty: int
     nearest_expiry_date: date | None
+    sort_order: int = 0
     is_active: bool
+    warehouse_sku_id: UUID | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -219,6 +229,7 @@ class ProductOut(BaseModel):
     short_description: str | None
     description: str | None
     video_url: str | None = None
+    gallery_video_url: str | None = None
     attributes: dict
     seo_title: str | None
     seo_description: str | None

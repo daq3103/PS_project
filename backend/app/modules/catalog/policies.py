@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import require_shop_staff
+from app.core.deps import require_owner
 from app.models.policy_page import PolicyPage
 
 Db = Annotated[AsyncSession, Depends(get_db)]
@@ -68,7 +68,7 @@ class AdminPolicy(PublicPolicy):
 
 router = APIRouter(prefix="/api/v1/shop/policies", tags=["catalog"])
 admin_router = APIRouter(
-    prefix="/api/v1/admin/shop/policies", tags=["catalog"], dependencies=[Depends(require_shop_staff)]
+    prefix="/api/v1/admin/shop/policies", tags=["catalog"], dependencies=[Depends(require_owner)]
 )
 
 

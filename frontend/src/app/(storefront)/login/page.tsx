@@ -25,7 +25,7 @@ export default function LoginPage() {
         const { user, admin_verified } = await api.me();
         if (!active) return;
         if (user && !(user.role === "owner" && user.totp_enabled && !admin_verified)) {
-          window.location.replace(nextPath() ?? (user.role === "owner" && !user.totp_enabled ? "/admin/settings" : user.role === "owner" || user.staff_permissions?.length ? "/admin" : "/account"));
+          window.location.replace(nextPath() ?? (user.role === "owner" && !user.totp_enabled ? "/admin/settings" : user.role === "owner" || user.staff_permissions?.length ? "/admin" : "/"));
           return;
         }
         if (user?.role === "owner" && user.totp_enabled && !admin_verified) setNeedsVerification(true);
@@ -59,7 +59,7 @@ export default function LoginPage() {
         setNeedsCode(true); setCode(""); setLoading(false);
         return;
       }
-      const dest = nextPath() ?? (user.role === "owner" && !user.totp_enabled ? "/admin/settings" : user.role === "owner" || user.staff_permissions?.length ? "/admin" : "/account");
+      const dest = nextPath() ?? (user.role === "owner" && !user.totp_enabled ? "/admin/settings" : user.role === "owner" || user.staff_permissions?.length ? "/admin" : "/");
       setSuccess(`Đăng nhập thành công. Xin chào ${user.full_name}…`);
       window.dispatchEvent(new Event("petshop:auth"));
       // Full navigation so header remounts with session cookies

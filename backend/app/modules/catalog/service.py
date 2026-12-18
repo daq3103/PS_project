@@ -3,10 +3,11 @@ from __future__ import annotations
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import delete, func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.models.admin_archive import AdminArchive
 from app.models.catalog import (
     Category,
     ComboComponent,
@@ -15,7 +16,9 @@ from app.models.catalog import (
     ProductVariant,
     Review,
 )
-from app.modules.admin.archive import visible
+from app.models.commerce import OrderItem
+from app.models.inventory import InventoryLot, WarehouseSku
+from app.modules.admin.archive import archived, visible
 from app.modules.catalog.combo_utils import compute_combo_available_qty, load_combo_specs_map
 from app.modules.catalog.schemas import (
     CategoryCreate,
@@ -30,14 +33,21 @@ from app.modules.catalog.schemas import (
     VariantUpdate,
 )
 from app.modules.inventory.fefo_service import (
+    _refresh_variant_cache,
     refresh_combos_for_component_product,
     refresh_combos_for_component_variants,
+)
+from app.modules.inventory.sku_service import (
+    ensure_variant_warehouse_sku,
+    get_sku_or_404,
+    link_variant_sku,
+    unlink_variant_sku,
 )
 
 
 def _product_load_options():
     return (
-        selectinload(Product.variants),
+        selectinload(Product.variants.and_(visible(ProductVariant.id, "variants"))),
         selectinload(Product.images),
         selectinload(Product.combo_items)
         .selectinload(ComboComponent.component_variant)
@@ -324,7 +334,17 @@ async def create_product(session: AsyncSession, data: ProductCreate) -> Product:
     await session.flush()
 
     for v in data.variants:
-        session.add(ProductVariant(product_id=product.id, **v.model_dump()))
+        variant_payload = v.model_dump(exclude={"warehouse_sku_id"})
+        variant = ProductVariant(product_id=product.id, **variant_payload)
+        session.add(variant)
+        await session.flush()
+        if v.warehouse_sku_id:
+            sku = await get_sku_or_404(session, v.warehouse_sku_id)
+            await link_variant_sku(session, variant, sku)
+        elif not getattr(product, "is_combo", False):
+            await ensure_variant_warehouse_sku(session, product, variant)
+        if hasattr(session, "refresh"):
+            await session.refresh(variant)
     await session.flush()
     return await get_product(session, product.id)
 
@@ -352,10 +372,51 @@ async def create_variant(
     )
     if existing:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Mã hàng đã tồn tại.")
-    variant = ProductVariant(product_id=product.id, **data.model_dump())
+    payload = data.model_dump(exclude={"warehouse_sku_id"})
+    if payload.get("sort_order", 0) == 0 and product.variants:
+        payload["sort_order"] = max(v.sort_order for v in product.variants) + 1
+    variant = ProductVariant(product_id=product.id, **payload)
     session.add(variant)
     await session.flush()
+    if data.warehouse_sku_id:
+        sku = await get_sku_or_404(session, data.warehouse_sku_id)
+        await link_variant_sku(session, variant, sku)
+    elif not getattr(product, "is_combo", False):
+        await ensure_variant_warehouse_sku(session, product, variant)
+    if hasattr(session, "refresh"):
+        await session.refresh(variant)
     return variant
+
+
+async def reorder_variants(
+    session: AsyncSession, product_id: UUID, variant_ids: list[UUID]
+) -> list[ProductVariant]:
+    product = await get_product(session, product_id)
+    by_id = {v.id: v for v in product.variants}
+    if len(set(variant_ids)) != len(variant_ids):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Danh sách phân loại bị trùng lặp.")
+    for vid in variant_ids:
+        if vid not in by_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Có phân loại không thuộc sản phẩm này.")
+
+    seen: set[UUID] = set()
+    for idx, vid in enumerate(variant_ids):
+        by_id[vid].sort_order = idx
+        seen.add(vid)
+
+    offset = len(variant_ids)
+    remaining = sorted(
+        (v for v in product.variants if v.id not in seen),
+        key=lambda v: (v.sort_order, v.created_at, v.id),
+    )
+    for extra_idx, v in enumerate(remaining):
+        v.sort_order = offset + extra_idx
+
+    await session.flush()
+    if hasattr(session, "refresh"):
+        for v in product.variants:
+            await session.refresh(v)
+    return sorted(product.variants, key=lambda v: (v.sort_order, v.created_at, v.id))
 
 
 async def update_variant(
@@ -375,13 +436,190 @@ async def update_variant(
         original = changes.get("compare_at_price", variant.compare_at_price)
         if price is None or (original is not None and original < price):
             raise HTTPException(422, "Giá gốc phải lớn hơn hoặc bằng giá bán hiện tại. Để trống giá gốc nếu không giảm giá.")
+    sku_link = changes.pop("warehouse_sku_id", ...); sku_link_set = sku_link is not ...
     for k, v in changes.items():
         setattr(variant, k, v)
     await session.flush()
+    if sku_link_set:
+        if sku_link is None:
+            await unlink_variant_sku(session, variant)
+        else:
+            sku = await get_sku_or_404(session, sku_link)
+            await link_variant_sku(session, variant, sku)
     if hasattr(session, "execute"):
         await refresh_combos_for_component_variants(session, [variant.id])
     await session.refresh(variant)
     return variant, product.slug
+
+
+async def delete_variant(
+    session: AsyncSession,
+    variant_id: UUID,
+    actor_user_id: UUID,
+) -> dict:
+    """Smart 2-tier variant deletion: hard delete when clean, soft archive when referenced."""
+    variant = await session.scalar(
+        select(ProductVariant).where(ProductVariant.id == variant_id).with_for_update()
+    )
+    if not variant:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy phân loại sản phẩm.")
+
+    if await session.get(AdminArchive, ("variants", variant_id)):
+        return {"id": str(variant_id), "mode": "soft", "sku_deleted": False}
+
+    product = await session.get(Product, variant.product_id)
+    if not product:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy sản phẩm.")
+    if getattr(product, "is_combo", False):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Không thể xóa phân loại của combo. Hãy xóa combo ở danh sách sản phẩm.",
+        )
+
+    visible_count = await session.scalar(
+        select(func.count(ProductVariant.id)).where(
+            ProductVariant.product_id == product.id,
+            visible(ProductVariant.id, "variants"),
+        )
+    )
+    if int(visible_count or 0) <= 1:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Không thể xóa phân loại cuối cùng của sản phẩm. Hãy xóa sản phẩm nếu không bán nữa.",
+        )
+
+    in_active_combo = await session.scalar(
+        select(ComboComponent.id)
+        .join(Product, Product.id == ComboComponent.combo_product_id)
+        .where(
+            ComboComponent.component_variant_id == variant.id,
+            visible(Product.id, "products"),
+        )
+        .limit(1)
+    )
+    if in_active_combo:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Phân loại đang nằm trong một combo đang quản lý. Hãy gỡ khỏi combo trước khi xóa.",
+        )
+
+    reserved_filter = (
+        or_(
+            InventoryLot.variant_id == variant.id,
+            InventoryLot.sku_id == variant.warehouse_sku_id,
+        )
+        if variant.warehouse_sku_id
+        else (InventoryLot.variant_id == variant.id)
+    )
+    has_reserved = await session.scalar(
+        select(InventoryLot.id)
+        .where(reserved_filter, InventoryLot.qty_reserved > 0)
+        .limit(1)
+    )
+    if has_reserved:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Phân loại đang có hàng giữ cho đơn chưa giao — không thể xóa. Hãy xử lý hoặc hủy đơn trước.",
+        )
+
+    has_orders = (
+        await session.scalar(
+            select(OrderItem.id).where(OrderItem.variant_id == variant.id).limit(1)
+        )
+        is not None
+    )
+    has_any_combo = (
+        await session.scalar(
+            select(ComboComponent.id)
+            .where(ComboComponent.component_variant_id == variant.id)
+            .limit(1)
+        )
+        is not None
+    )
+    has_variant_lots = (
+        await session.scalar(
+            select(InventoryLot.id).where(InventoryLot.variant_id == variant.id).limit(1)
+        )
+        is not None
+    )
+    has_sku_lots = (
+        (
+            await session.scalar(
+                select(InventoryLot.id)
+                .where(InventoryLot.sku_id == variant.warehouse_sku_id)
+                .limit(1)
+            )
+            is not None
+        )
+        if variant.warehouse_sku_id
+        else False
+    )
+
+    if not has_orders and not has_any_combo and not has_variant_lots:
+        await session.execute(
+            update(ProductImage)
+            .where(ProductImage.variant_id == variant.id)
+            .values(variant_id=None)
+        )
+        sku_id = variant.warehouse_sku_id
+        await session.delete(variant)
+        await session.flush()
+
+        sku_deleted = False
+        if sku_id and not has_sku_lots:
+            sku_archive = await session.get(AdminArchive, ("skus", sku_id))
+            if sku_archive:
+                await session.delete(sku_archive)
+            await session.execute(delete(WarehouseSku).where(WarehouseSku.id == sku_id))
+            sku_deleted = True
+
+        return {"id": str(variant_id), "mode": "hard", "sku_deleted": sku_deleted}
+
+    variant.is_active = False
+    session.add(
+        AdminArchive(
+            resource_kind="variants",
+            resource_id=variant.id,
+            actor_user_id=actor_user_id,
+        )
+    )
+    await session.flush()
+    await refresh_combos_for_component_variants(session, [variant.id])
+    return {"id": str(variant_id), "mode": "soft", "sku_deleted": False}
+
+
+async def list_archived_variants(
+    session: AsyncSession,
+    product_id: UUID,
+) -> list[ProductVariant]:
+    stmt = (
+        select(ProductVariant)
+        .where(
+            ProductVariant.product_id == product_id,
+            archived(ProductVariant.id, "variants"),
+        )
+        .order_by(ProductVariant.sort_order.asc(), ProductVariant.created_at.asc())
+    )
+    return list((await session.scalars(stmt)).all())
+
+
+async def restore_variant(session: AsyncSession, variant_id: UUID) -> ProductVariant:
+    variant = await session.scalar(
+        select(ProductVariant).where(ProductVariant.id == variant_id).with_for_update()
+    )
+    if not variant:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Không tìm thấy phân loại sản phẩm.")
+    archive_row = await session.get(AdminArchive, ("variants", variant_id))
+    if archive_row:
+        await session.delete(archive_row)
+    variant.is_active = True
+    await session.flush()
+    if variant.warehouse_sku_id:
+        await _refresh_variant_cache(session, variant.id)
+    await refresh_combos_for_component_variants(session, [variant.id])
+    if hasattr(session, "refresh"):
+        await session.refresh(variant)
+    return variant
 
 
 async def replace_product_images(
@@ -391,8 +629,11 @@ async def replace_product_images(
     if len(images) > 20:
         raise HTTPException(422, "Mỗi sản phẩm tối đa 20 ảnh")
     existing = {image.storage_key: image for image in product.images if image.storage_key}
+    valid_variant_ids = {variant.id for variant in product.variants}
     # Only attach objects already uploaded to this product; never accept arbitrary bucket keys.
     for image in images:
+        if image.variant_id is not None and image.variant_id not in valid_variant_ids:
+            raise HTTPException(422, "Phân loại gắn với ảnh không thuộc sản phẩm này")
         if image.storage_key and image.storage_key not in existing:
             raise HTTPException(422, "Ảnh chưa được tải lên cho sản phẩm này")
         if not image.storage_key:

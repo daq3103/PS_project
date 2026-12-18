@@ -63,7 +63,7 @@ async def test_expense_receipt_audit_and_overview():
 
 
 @pytest.mark.asyncio
-async def test_manual_delivery_never_marks_cod_paid():
+async def test_manual_delivery_auto_settles_cod_paid():
     from app.main import app
     user_id, warehouse = await login(["warehouse"])
     async with AsyncSessionLocal() as db:
@@ -75,7 +75,7 @@ async def test_manual_delivery_never_marks_cod_paid():
         await db.commit()
         order_id = order.id
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url="http://test",headers=warehouse) as client:
-        done = await client.post(f"/api/v1/admin/orders/{order_id}/delivered",json={"note":"Đã kiểm tra mã vận đơn với hãng"})
+        done = await client.post(f"/api/v1/admin/orders/{order_id}/delivered",json={"note":"Đã giao thành công"})
         assert done.status_code == 200 and done.json()["status"] == "delivered", done.text
-        assert done.json()["payment_status"] == "unpaid"
-        assert (await client.post(f"/api/v1/admin/orders/{order_id}/delivered",json={"note":"Đã kiểm tra mã vận đơn với hãng"})).status_code == 409
+        assert done.json()["payment_status"] == "paid"
+        assert (await client.post(f"/api/v1/admin/orders/{order_id}/delivered",json={"note":"Đã giao thành công"})).status_code == 409

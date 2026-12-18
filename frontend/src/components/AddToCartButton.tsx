@@ -20,17 +20,18 @@ export type PurchaseController = {
 export function useProductPurchase({
   variantId,
   availableQty,
-  unit,
+  unit: _unit,
   productSlug,
   resolvePrintPayload,
 }: {
   variantId: string;
   availableQty: number;
-  unit: string;
+  unit?: string;
   productSlug?: string;
   /** Returns validated print payload or `{ ok: false }` after showing inline error + scrolling/focusing. */
   resolvePrintPayload?: () => { ok: true; data: BuyNowPrintData } | { ok: false };
 }): PurchaseController {
+  void _unit;
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
   const [quantity, setQuantity] = useState("1");
@@ -46,7 +47,7 @@ export function useProductPurchase({
 
   async function submit(buyNow = false) {
     if (!valid) {
-      const errText = maxQty > 0 ? `Chọn từ 1 đến ${maxQty} ${unit || "cái"}.` : "Sản phẩm hiện đã hết hàng.";
+      const errText = maxQty > 0 ? `Chọn từ 1 đến ${maxQty} sản phẩm.` : "Sản phẩm hiện đã hết hàng.";
       setState("error");
       setMsg(errText);
       notify(errText, "error");
@@ -75,7 +76,7 @@ export function useProductPurchase({
       }
       await api.addToCart(variantId, chosen, printData);
       setState("done");
-      setMsg(`Đã thêm ${chosen} ${unit || "cái"} vào giỏ`);
+      setMsg(`Đã thêm ${chosen} sản phẩm vào giỏ`);
     } catch (e) {
       setState("error");
       setMsg(e instanceof Error ? e.message : "Lỗi");
@@ -104,7 +105,7 @@ export function AddToCartButton({
 }: {
   variantId: string;
   availableQty: number;
-  unit: string;
+  unit?: string;
   productSlug?: string;
   purchase?: PurchaseController;
 }) {
@@ -114,20 +115,20 @@ export function AddToCartButton({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="text-sm text-ink-muted">Số lượng ({unit || "cái"})</label>
+      <div className="flex flex-wrap items-center justify-between gap-2 md:gap-3">
+        <label className="text-xs text-ink-muted md:text-sm">Số lượng</label>
         <div className="flex w-fit items-center rounded-full border border-line bg-paper">
           <button
             type="button"
             aria-label="Giảm số lượng"
             disabled={state === "loading" || !valid || chosen <= 1}
             onClick={() => setQuantity(String(chosen - 1))}
-            className="min-h-10 min-w-10 rounded-l-full text-lg text-forest hover:bg-forest/10 disabled:opacity-40"
+            className="min-h-8 min-w-8 rounded-l-full text-base text-forest hover:bg-forest/10 disabled:opacity-40 md:min-h-10 md:min-w-10 md:text-lg"
           >
             −
           </button>
           <input
-            aria-label={`Số lượng ${unit || "cái"}`}
+            aria-label="Số lượng"
             type="number"
             min={1}
             max={maxQty}
@@ -138,28 +139,28 @@ export function AddToCartButton({
               setQuantity(e.target.value);
               clearMsg();
             }}
-            className="w-16 bg-transparent text-center text-sm font-medium outline-none"
+            className="w-12 bg-transparent text-center text-xs font-medium outline-none md:w-16 md:text-sm"
           />
           <button
             type="button"
             aria-label="Tăng số lượng"
             disabled={state === "loading" || !valid || chosen >= maxQty}
             onClick={() => setQuantity(String(chosen + 1))}
-            className="min-h-10 min-w-10 rounded-r-full text-lg text-forest hover:bg-forest/10 disabled:opacity-40"
+            className="min-h-8 min-w-8 rounded-r-full text-base text-forest hover:bg-forest/10 disabled:opacity-40 md:min-h-10 md:min-w-10 md:text-lg"
           >
             +
           </button>
         </div>
       </div>
-      <div className={productSlug ? "grid grid-cols-2 gap-2.5" : "flex"}>
+      <div className={productSlug ? "grid grid-cols-2 gap-2 md:gap-2.5" : "flex"}>
         <button
           type="button"
           onClick={() => void submit(false)}
           disabled={state === "loading" || maxQty === 0}
           className={
             productSlug
-              ? "min-h-11 rounded-full border border-forest bg-paper px-4 py-2.5 text-xs sm:text-sm font-semibold text-forest transition duration-200 hover:bg-forest/10 disabled:opacity-60"
-              : "min-h-11 w-full rounded-full bg-forest px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-md disabled:opacity-60 disabled:hover:translate-y-0"
+              ? "min-h-10 rounded-full border border-forest bg-paper px-3 py-2 text-xs font-semibold text-forest transition duration-200 hover:bg-forest/10 disabled:opacity-60 md:min-h-11 md:px-4 md:py-2.5 md:text-sm"
+              : "min-h-10 w-full rounded-full bg-forest px-3 py-2 text-xs font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-md disabled:opacity-60 disabled:hover:translate-y-0 md:min-h-11 md:px-4 md:py-2.5 md:text-sm"
           }
         >
           {state === "loading" ? "Đang xử lý…" : "Thêm vào giỏ"}
@@ -169,7 +170,7 @@ export function AddToCartButton({
             type="button"
             onClick={() => void submit(true)}
             disabled={state === "loading" || maxQty === 0}
-            className="min-h-11 rounded-full bg-forest px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-md disabled:opacity-60 disabled:hover:translate-y-0"
+            className="min-h-10 rounded-full bg-forest px-3 py-2 text-xs font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-forest-deep hover:shadow-md disabled:opacity-60 disabled:hover:translate-y-0 md:min-h-11 md:px-4 md:py-2.5 md:text-sm"
           >
             {state === "loading" ? "Đang xử lý…" : "Mua ngay"}
           </button>

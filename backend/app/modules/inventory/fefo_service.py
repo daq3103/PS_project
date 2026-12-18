@@ -251,7 +251,7 @@ async def allocate_inventory_fefo(
                           """
                         + SELLABLE_LOT_SQL
                         + """
-                        ORDER BY il.expiry_date ASC NULLS LAST, il.created_at ASC, il.id
+                        ORDER BY il.expiry_date ASC NULLS LAST, il.received_date ASC NULLS LAST, il.created_at ASC, il.id
                         LIMIT 1
                         FOR UPDATE OF il
                         """

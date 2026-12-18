@@ -5,7 +5,7 @@ const pageNames: Record<string, string> = {
   "/account/profile": "Thông tin cá nhân", "/account/orders": "Đơn hàng của tôi",
   "/account/addresses": "Sổ địa chỉ", "/account/community": "Tin cứu hộ của tôi",
   "/account/adoption-requests": "Hồ sơ nhận nuôi", "/tram-cuu-ho": "Trạm cứu hộ",
-  "/tram-cuu-ho/dang-tin": "Đăng tin cứu hộ", "/p/[product]": "Chi tiết sản phẩm",
+  "/tram-cuu-ho/dang-tin": "Đăng tin cần tìm thú cưng", "/p/[product]": "Chi tiết sản phẩm",
   "/c/[category]": "Danh mục sản phẩm", "/tram-cuu-ho/[post]": "Chi tiết tin cứu hộ",
   "/account/community/[post]/edit": "Chỉnh sửa tin cứu hộ",
 };

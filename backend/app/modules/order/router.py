@@ -275,20 +275,52 @@ async def confirm_order(
     if not order:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Đơn không tồn tại")
 
-    actor_type = "staff"
+    confirm_note: str | None = None
     if order.payment_method != "cod" and order.payment_status not in ("paid", "overpaid"):
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN,
-            detail="Đơn chuyển khoản chưa nhận đủ tiền. Hệ thống sẽ tự xác nhận khi nhận đủ.",
+        from datetime import UTC, datetime
+
+        from app.models.fulfillment import Payment
+
+        now = datetime.now(UTC)
+        payment = await session.scalar(
+            select(Payment)
+            .where(Payment.order_id == order.id, Payment.transaction_type == "charge")
+            .order_by(Payment.created_at.desc())
+            .with_for_update()
+            .limit(1)
         )
+        if payment:
+            payment.actual_amount = order.total_amount
+            payment.status = "succeeded"
+            payment.paid_at = payment.paid_at or now
+            raw = dict(payment.raw_response or {})
+            raw["manual_confirmed_by"] = str(user.id)
+            payment.raw_response = raw
+        else:
+            session.add(
+                Payment(
+                    order_id=order.id,
+                    provider="manual_transfer",
+                    transaction_type="charge",
+                    idempotency_key=f"manual-transfer-{order.id}",
+                    expected_amount=order.total_amount,
+                    actual_amount=order.total_amount,
+                    status="succeeded",
+                    paid_at=now,
+                    raw_response={"manual_confirmed_by": str(user.id)},
+                )
+            )
+        order.payment_status = "paid"
+        confirm_note = "Xác nhận đã nhận tiền chuyển khoản và duyệt đơn"
 
     await transition_order(
         session,
         order_id,
         from_status="pending",
         to_status="confirmed",
-        actor_type=actor_type,
+        actor_type="staff",
         actor_user_id=user.id,
+        note=confirm_note,
     )
     order.reservation_expires_at = None
     await promo_service.consume_promo_on_paid(session, order.id)

@@ -3,22 +3,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, type UserDto } from "@/lib/api-client";
-
-const ROLE_LABELS: Record<string, string> = {
-  customer: "Thành viên",
-  owner: "Quản trị viên",
-  warehouse_staff: "Nhân viên kho",
-  cskh_staff: "Nhân viên chăm sóc khách hàng",
-};
+import { formatUserRoleLabel } from "@/lib/admin-navigation";
 
 export function UserMenu({ user, communityEnabled = true }: { user: UserDto; communityEnabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   const isStaff = user.role === "owner" || (user.staff_permissions?.length ?? 0) > 0;
-  const roleLabel = user.role !== "owner" && user.staff_permissions?.length === 2
-    ? "Nhân viên kho và chăm sóc khách hàng"
-    : ROLE_LABELS[user.role] ?? user.role;
+  const roleLabel = formatUserRoleLabel(user);
 
   useEffect(() => {
     if (!open) return;

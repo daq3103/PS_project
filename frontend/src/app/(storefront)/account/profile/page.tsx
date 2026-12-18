@@ -6,6 +6,7 @@ import Link from "next/link";
 import { GoogleSignIn } from "@/components/GoogleSignIn";
 import { RecoveryEmail } from "@/components/RecoveryEmail";
 import { api, type UserDto } from "@/lib/api-client";
+import { notify } from "@/lib/notifications";
 import { contactPhoneError } from "@/lib/phone";
 
 export default function ProfilePage() {
@@ -42,7 +43,7 @@ export default function ProfilePage() {
     setSuccess("");
     const invalidPhone = phone.trim() ? contactPhoneError(phone) : "";
     setPhoneError(invalidPhone);
-    if (invalidPhone) { setSaving(false); return; }
+    if (invalidPhone) { notify(invalidPhone, "error"); setSaving(false); return; }
     try {
       const body: { full_name?: string; phone?: string } = {};
       if (fullName.trim()) body.full_name = fullName.trim();

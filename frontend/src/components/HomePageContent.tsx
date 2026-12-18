@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { api, type HomeBannerSettings } from "@/lib/api-client";
 import { HomeBannerCarousel } from "./HomeBannerCarousel";
 import { HOME_CATEGORIES } from "@/lib/catalog-navigation";
 import { BRAND } from "@/lib/brand";
 
-export default function HomePage({banners}: {banners?: HomeBannerSettings}) {
+export default function HomePage({ banners, children }: { banners?: HomeBannerSettings; children: ReactNode }) {
   const hasBanners = banners?.enabled && banners.slides.some(slide => slide.is_active);
   const [rescueEnabled, setRescueEnabled] = useState<boolean | null>(null);
   useEffect(() => {
@@ -25,26 +25,27 @@ export default function HomePage({banners}: {banners?: HomeBannerSettings}) {
         <Image src="/brand/hero-pets.jpg" alt="Những người bạn nhỏ" fill priority sizes="(max-width: 768px) 100vw, 560px" className="object-cover" />
       </div>
     </section>}
+    {children}
     <section aria-label="Khám phá nền tảng" className="grid gap-5 md:grid-cols-2">
-      <article className="flex flex-col rounded-3xl border border-line bg-surface p-6 md:p-8">
+      <article className="flex flex-col rounded-2xl border border-line bg-surface p-4 md:px-6 md:py-5">
         <p className="text-sm font-medium text-moss">Kết nối những mái ấm</p>
-        <h2 className="mt-2 font-display text-3xl text-forest">Trạm cứu hộ</h2>
-        <p className="mt-3 flex-1 leading-relaxed text-ink-muted">Cùng tìm thú cưng thất lạc và kết nối các bé đang cần người chăm sóc lâu dài.</p>
+        <h2 className="mt-1 font-display text-2xl text-forest">Trạm cứu hộ</h2>
+        <p className="mt-1 flex-1 text-sm leading-relaxed text-ink-muted">Cùng tìm thú cưng thất lạc và kết nối các bé đang cần người chăm sóc lâu dài.</p>
         {rescueEnabled ? <>
-          <Link href="/tram-cuu-ho" className="mt-6 w-fit rounded-full bg-forest px-6 py-3 text-sm font-semibold text-white hover:bg-forest-deep">Khám phá Trạm cứu hộ <span aria-hidden="true">↗</span></Link>
-          <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-forest">
+          <Link href="/tram-cuu-ho" className="mt-3 w-fit rounded-full bg-forest px-5 py-2 text-sm font-semibold text-white hover:bg-forest-deep">Khám phá Trạm cứu hộ <span aria-hidden="true">↗</span></Link>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-forest">
             <Link href="/tram-cuu-ho/bao-tin" className="hover:underline">Báo tin sự kiện</Link>
             <Link href="/tram-cuu-ho/dang-tin" className="hover:underline">Đăng tin</Link>
             <Link href="/tram-cuu-ho?post_type=adoption" className="hover:underline">Hồ sơ nhận nuôi</Link>
           </div>
         </> : <p role="status" className="mt-6 text-sm text-ink-muted">{rescueEnabled === null ? "Đang tải Trạm cứu hộ…" : "Trạm cứu hộ hiện chưa sẵn sàng. Bạn vui lòng quay lại sau."}</p>}
       </article>
-      <article className="flex flex-col rounded-3xl border border-line bg-surface p-6 md:p-8">
+      <article className="flex flex-col rounded-2xl border border-line bg-surface p-4 md:px-6 md:py-5">
         <p className="text-sm font-medium text-moss">Chăm sóc mỗi ngày</p>
-        <h2 className="mt-2 font-display text-3xl text-forest">Shop</h2>
-        <p className="mt-3 flex-1 leading-relaxed text-ink-muted">Tìm thức ăn, đồ dùng và phụ kiện phù hợp để thú cưng luôn khỏe mạnh, thoải mái bên bạn.</p>
-        <Link href="/shop" className="mt-6 w-fit rounded-full bg-forest px-6 py-3 text-sm font-semibold text-white hover:bg-forest-deep">Khám phá Shop <span aria-hidden="true">↗</span></Link>
-        <div className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-forest">
+        <h2 className="mt-1 font-display text-2xl text-forest">Shop</h2>
+        <p className="mt-1 flex-1 text-sm leading-relaxed text-ink-muted">Tìm thức ăn, đồ dùng và phụ kiện phù hợp để thú cưng luôn khỏe mạnh, thoải mái bên bạn.</p>
+        <Link href="/shop" className="mt-3 w-fit rounded-full bg-forest px-5 py-2 text-sm font-semibold text-white hover:bg-forest-deep">Khám phá Shop <span aria-hidden="true">↗</span></Link>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-forest">
           {HOME_CATEGORIES.map(category => <Link key={category.slug} href={`/c/${category.slug}`} className="hover:underline">{category.name}</Link>)}
           <Link href="/track-order" className="hover:underline">Tra cứu đơn hàng</Link>
         </div>

@@ -31,7 +31,7 @@ export function ResetPasswordForm({ token, verifiedByCode = false }: { token: st
   }
 
   return <div className="mx-auto max-w-lg rounded-3xl border border-line bg-surface p-6 shadow-sm md:p-9">
-    <p className="text-sm font-semibold uppercase tracking-widest text-moss">Tài khoản PetHome</p>
+    <p className="text-sm font-semibold uppercase tracking-widest text-moss">Tài khoản Pet Home</p>
     <h1 className="mt-3 font-display text-4xl text-forest">Đặt mật khẩu mới</h1>
     {success ? <div role="status" className="mt-6">
       <p className="rounded-xl border border-forest/20 bg-forest/5 p-4">Mật khẩu đã được đổi. Hãy đăng nhập lại trên các thiết bị của bạn.</p>

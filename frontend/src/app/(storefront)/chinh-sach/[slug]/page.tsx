@@ -18,7 +18,7 @@ const policyFor = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: Props) {
   const policy = await policyFor((await params).slug);
-  return pageMetadata(policy.title, `${policy.title} tại Gâu Meo Shop.`, `/chinh-sach/${policy.slug}`);
+  return pageMetadata(policy.title, `${policy.title} tại Pet Home.`, `/chinh-sach/${policy.slug}`);
 }
 
 export default async function PolicyPage({ params }: Props) {

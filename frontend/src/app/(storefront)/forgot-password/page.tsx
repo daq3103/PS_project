@@ -59,10 +59,10 @@ export default function ForgotPasswordPage() {
   if (token) return <ResetPasswordForm token={token} verifiedByCode />;
 
   return <div className="mx-auto max-w-lg rounded-3xl border border-line bg-surface p-6 shadow-sm md:p-9">
-    <p className="text-sm font-semibold uppercase tracking-widest text-moss">Tài khoản PetHome</p>
+    <p className="text-sm font-semibold uppercase tracking-widest text-moss">Tài khoản Pet Home</p>
     <h1 className="mt-3 font-display text-4xl text-forest">Lấy lại mật khẩu</h1>
     {success ? <div className="mt-6 space-y-4">
-      <p role="status" className="rounded-xl border border-forest/20 bg-forest/5 p-4 leading-relaxed">Nếu <strong>{email.trim()}</strong> thuộc tài khoản PetHome, mã 6 số sẽ được gửi đến hộp thư. Mã có hiệu lực 10 phút.</p>
+      <p role="status" className="rounded-xl border border-forest/20 bg-forest/5 p-4 leading-relaxed">Nếu <strong>{email.trim()}</strong> thuộc tài khoản Pet Home, mã 6 số sẽ được gửi đến hộp thư. Mã có hiệu lực 10 phút.</p>
       <ValidatedForm onSubmit={verify} className="space-y-5">
         <label className="block text-sm font-semibold text-ink">Mã xác minh
           <input autoFocus type="text" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/[^0-9]/g, ""))} required placeholder="000000" className="mt-2 w-full rounded-xl border border-line bg-paper px-4 py-3 text-center text-2xl tracking-[.4em] outline-none focus:border-forest" />

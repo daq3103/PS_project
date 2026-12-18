@@ -11,7 +11,7 @@ export const revalidate = 30;
 export function generateMetadata() {
   return pageMetadata(
     "Trạm cứu hộ & Nhận nuôi thú cưng",
-    "Tìm thú cưng thất lạc, báo tin cứu hộ và đăng ký nhận nuôi các bé chó mèo tại Trạm cứu hộ PetHome.",
+    "Tìm thú cưng thất lạc, báo tin cứu hộ và đăng ký nhận nuôi các bé chó mèo tại Trạm cứu hộ Pet Home.",
     "/tram-cuu-ho",
   );
 }

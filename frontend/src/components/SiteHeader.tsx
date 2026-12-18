@@ -176,7 +176,7 @@ function HeaderContent({
       )}
       <div className="mx-auto grid max-w-6xl grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2 md:grid-cols-[1fr_auto_1fr] md:gap-x-4 md:gap-y-3 md:px-6 md:py-3">
         <Link href="/" aria-label={`${BRAND.name} — Trang chủ`} className="flex w-fit items-center gap-2">
-          <Image src="/brand/brand-mark.png" alt="" width={52} height={52} className="h-9 w-9 shrink-0 object-contain md:h-14 md:w-14" />
+          <Image src="/brand/brand-mark.png?v=navy1" alt="" width={52} height={52} className="h-9 w-9 shrink-0 object-contain md:h-14 md:w-14" />
           <span className="font-display text-lg font-semibold tracking-tight text-forest md:text-2xl">{BRAND.name}</span>
         </Link>
         <nav aria-label="Khu vực chính" className="col-span-2 row-start-2 flex rounded-full border border-line bg-surface p-0.5 md:col-span-1 md:col-start-2 md:row-start-1 md:p-1">

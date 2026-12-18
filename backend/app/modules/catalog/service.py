@@ -226,6 +226,9 @@ async def list_products(
     if sort in ("price_asc", "price_desc"):
         price_order = display_price.asc() if sort == "price_asc" else display_price.desc()
         stmt = stmt.order_by(price_order.nulls_last(), Product.id)
+    elif sort == "featured":
+        featured = Product.attributes.contains({"home_featured": True})
+        stmt = stmt.order_by(featured.desc().nulls_last(), Product.created_at.desc(), Product.id)
     elif sort == "bestseller":
         stmt = stmt.order_by(Product.total_sold.desc(), Product.created_at.desc(), Product.id)
     else:

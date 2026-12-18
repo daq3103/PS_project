@@ -151,7 +151,7 @@ async def list_products(
     life_stage: str | None = Query(default=None, max_length=30),
     in_stock: bool = False,
     is_combo: bool | None = None,
-    sort: str = Query(default="newest", pattern="^(newest|price_asc|price_desc|bestseller)$"),
+    sort: str = Query(default="newest", pattern="^(newest|price_asc|price_desc|bestseller|featured)$"),
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     session: AsyncSession = Depends(get_db),

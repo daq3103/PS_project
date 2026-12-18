@@ -8,7 +8,7 @@ export const revalidate = 60;
 export function generateMetadata() {
   return pageMetadata(
     "Các bé đang chờ nhận nuôi",
-    "Danh sách hồ sơ các bé chó mèo đang được chăm sóc và tìm mái ấm mới tại Trạm cứu hộ PetHome.",
+    "Danh sách hồ sơ các bé chó mèo đang được chăm sóc và tìm mái ấm mới tại Trạm cứu hộ Pet Home.",
     "/tram-cuu-ho/cac-be",
   );
 }

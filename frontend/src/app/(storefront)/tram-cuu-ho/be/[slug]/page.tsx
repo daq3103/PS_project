@@ -1,9 +1,17 @@
+import { siteOrigin } from "@/lib/seo";
 import Link from "next/link";
 import {FollowAnimal} from "@/components/rescue/FollowAnimal";
 import {notFound} from "next/navigation";
 import {api, ApiError} from "@/lib/api-client";
 import type {RescueAnimal} from "@/lib/rescue-types";
 import {RESCUE_CONFIG} from "@/config/rescue";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const origin = siteOrigin();
+  return origin ? { alternates: { canonical: `${origin}/tram-cuu-ho/be/${encodeURIComponent(slug)}` } } : {};
+}
+
 export const revalidate = 60;
 export default async function AnimalPage({params}:{params:Promise<{slug:string}>}) {
   const {slug}=await params;let animal:RescueAnimal;

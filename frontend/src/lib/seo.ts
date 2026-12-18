@@ -1,3 +1,4 @@
+import { BRAND } from "./brand";
 import type { Metadata } from "next";
 import type { ProductDto } from "./api-client";
 
@@ -44,7 +45,7 @@ export function pageMetadata(
             title,
             description,
             url: path === "/" ? origin : `${origin}${path}`,
-            siteName: "PetHome — Gấu Mèo Shop",
+            siteName: BRAND.name,
             locale: "vi_VN",
             type: "website",
             images: [{ url: imageUrl }],
@@ -69,8 +70,7 @@ export function siteStructuredData() {
       {
         "@type": "Organization",
         "@id": `${origin}/#organization`,
-        name: "PetHome",
-        alternateName: ["Gấu Mèo Shop", "Gâu Meo Shop", "gaumeoshop.com"],
+        name: BRAND.name,
         url: origin,
         logo: `${origin}/brand/brand-mark.png`,
       },
@@ -78,8 +78,7 @@ export function siteStructuredData() {
         "@type": "WebSite",
         "@id": `${origin}/#website`,
         url: origin,
-        name: "PetHome — Gấu Mèo Shop",
-        alternateName: ["PetHome", "Gấu Mèo Shop"],
+        name: BRAND.name,
         publisher: { "@id": `${origin}/#organization` },
         inLanguage: "vi-VN",
         potentialAction: {
@@ -104,7 +103,7 @@ export function productDescription(product: ProductDto): string {
     product.seo_description?.trim()
     || product.short_description?.trim()
     || product.description?.replaceAll("[video]", "").trim().slice(0, 180)
-    || `${product.name}${product.brand ? ` của ${product.brand}` : ""}. Xem giá, lựa chọn sản phẩm và tình trạng hàng tại PetHome (Gấu Mèo Shop).`
+    || `${product.name}${product.brand ? ` của ${product.brand}` : ""}. Xem giá, lựa chọn sản phẩm và tình trạng hàng tại ${BRAND.name}.`
   );
 }
 

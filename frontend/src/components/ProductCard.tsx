@@ -15,7 +15,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
   return (
     <Link
       href={`/p/${product.slug}`}
-      className="group relative block min-w-0 rounded-sm border border-transparent bg-surface p-3 transition duration-200 hover:border-line hover:shadow-sm"
+      className="group relative block min-w-0 rounded-sm border border-transparent bg-surface p-2 sm:p-3 transition duration-200 hover:border-line hover:shadow-sm"
     >
       <div className="relative mb-3 aspect-[4/3] overflow-hidden bg-forest/8">
         <Image
@@ -24,7 +24,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
           alt={product.name}
           fill
           className="object-cover transition duration-500 group-hover:scale-105"
-          sizes="(max-width: 768px) 100vw, 33vw"
+          sizes="(max-width: 1023px) 50vw, 33vw"
         />
       </div>
       {sale && (
@@ -32,7 +32,7 @@ export function ProductCard({ product }: { product: ProductDto }) {
           {sale.label}
         </span>
       )}
-      <h3 className="font-display text-xl leading-snug text-ink transition group-hover:text-forest">
+      <h3 className="break-words font-display text-base sm:text-xl leading-snug text-ink transition group-hover:text-forest">
         {product.name}
       </h3>
       {product.brand && (

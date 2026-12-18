@@ -28,7 +28,7 @@ export async function generateMetadata({params, searchParams}: Props) {
   try {
     const category = await resolveCategory(category_slug);
     const page = Math.max(1, Number((await searchParams).page) || 1);
-    return pageMetadata(category.name, `Khám phá ${category.name.toLowerCase()} dành cho thú cưng tại PetHome. Xem sản phẩm, giá và tình trạng hàng.`, `/c/${category.slug}${page > 1 ? `?page=${page}` : ""}`);
+    return pageMetadata(category.name, `Khám phá ${category.name.toLowerCase()} dành cho thú cưng tại Pet Home. Xem sản phẩm, giá và tình trạng hàng.`, `/c/${category.slug}${page > 1 ? `?page=${page}` : ""}`);
   } catch { return {title: "Không tìm thấy danh mục", robots: {index: false}}; }
 }
 

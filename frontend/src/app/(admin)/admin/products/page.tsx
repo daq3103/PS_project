@@ -296,6 +296,7 @@ function CreateProductForm({
   const [selectorLabel, setSelectorLabel] = useState("");
   const [price, setPrice] = useState("");
   const [originalPrice, setOriginalPrice] = useState("");
+  const [featured, setFeatured] = useState(false);
   const [requiresPrintText, setRequiresPrintText] = useState(false);
   const [printTextMaxLength, setPrintTextMaxLength] = useState("30");
   const [showMore, setShowMore] = useState(false);
@@ -364,6 +365,7 @@ function CreateProductForm({
         status: "active",
         short_description: shortDesc.trim() || null,
         has_expiry: false,
+        attributes: { home_featured: featured },
         requires_print_text: requiresPrintText,
         print_text_max_length: requiresPrintText ? parsedMaxLen : 30,
         variants: [
@@ -388,6 +390,7 @@ function CreateProductForm({
       setSelectorLabel("");
       setPrice("");
       setOriginalPrice("");
+      setFeatured(false);
       setRequiresPrintText(false);
       setPrintTextMaxLength("30");
       setShowMore(false);
@@ -479,6 +482,7 @@ function CreateProductForm({
           </button>
         </div>
 
+        <FeaturedCheckbox checked={featured} onChange={setFeatured} />
         {showMore && (
           <>
             <Field label="Thương hiệu" value={brand} error={fieldErr.brand} onChange={edit("brand", setBrand)} />
@@ -562,6 +566,7 @@ function ProductEditDrawer({
   const [categoryId, setCategoryId] = useState(product.category_id);
   const [shortDesc, setShortDesc] = useState(product.short_description ?? "");
   const [description, setDescription] = useState(product.description ?? "");
+  const [featured, setFeatured] = useState(product.attributes?.home_featured === true);
   const [requiresPrintText, setRequiresPrintText] = useState(Boolean(product.requires_print_text));
   const [printTextMaxLength, setPrintTextMaxLength] = useState(
     String(product.print_text_max_length ?? 30),
@@ -614,6 +619,7 @@ function ProductEditDrawer({
       category_id: categoryId,
       short_description: shortDesc.trim() || null,
       description: description.trim() || null,
+      attributes: { ...product.attributes, home_featured: featured },
       requires_print_text: requiresPrintText,
       print_text_max_length: safeMaxLen,
     };
@@ -707,6 +713,7 @@ function ProductEditDrawer({
               <option value="hidden">Ẩn</option>
             </select>
           </label>
+          <FeaturedCheckbox checked={featured} onChange={setFeatured} />
           <div className="sm:col-span-2">
             <Field label="Mô tả ngắn" value={shortDesc} error={infoErr.short} onChange={setShortDesc} />
           </div>
@@ -1907,6 +1914,17 @@ function Field({
       />
       {error ? <span data-field-error className="mt-1 block text-xs text-danger">{error}</span>
         : hint ? <span className="mt-1 block text-xs text-ink-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+function FeaturedCheckbox({ checked, onChange }: { checked: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-2 text-sm sm:col-span-2">
+      <input type="checkbox" className="mt-1" checked={checked} onChange={event => onChange(event.target.checked)} />
+      <span>Ưu tiên trên trang chủ
+        <span className="block text-xs text-ink-muted">Hiển thị tối đa 6 sản phẩm đang bán. Trong mỗi nhóm, sản phẩm mới hơn đứng trước.</span>
+      </span>
     </label>
   );
 }

@@ -17,7 +17,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/tram-cuu-ho/cac-be`, lastModified: now, changeFrequency: "daily", priority: 0.8 },
     { url: `${origin}/tram-cuu-ho/minh-bach`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
     { url: `${origin}/tram-cuu-ho/dong-hanh`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
-    { url: `${origin}/tram-cuu-ho/ung-ho`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
   ];
 
   const [categories, policies, animals, community] = await Promise.all([

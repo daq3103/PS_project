@@ -57,7 +57,7 @@ export default function ShopMenuPage() {
   if (loading) return <p>Đang tải thanh menu…</p>;
   if (!allowed) return <p role="alert" className="text-danger">Bạn cần quyền quản lý nền tảng để sửa thanh menu Shop.</p>;
   return <div className="mx-auto max-w-4xl space-y-6">
-    <header><h1 className="font-display text-3xl text-forest">Thanh menu Shop</h1><p className="mt-2 text-sm text-ink-muted">Đổi vị trí bằng nút lên/xuống, chọn mục cần hiện và thêm đường dẫn đến trang trong PetHome. Mục danh mục lấy tên và đường dẫn từ danh mục sản phẩm.</p></header>
+    <header><h1 className="font-display text-3xl text-forest">Thanh menu Shop</h1><p className="mt-2 text-sm text-ink-muted">Đổi vị trí bằng nút lên/xuống, chọn mục cần hiện và thêm đường dẫn đến trang trong Pet Home. Mục danh mục lấy tên và đường dẫn từ danh mục sản phẩm.</p></header>
     {error && <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">{error}</p>}
     {notice && <p role="status" className="rounded-xl bg-forest/10 p-3 text-sm text-forest">{notice}</p>}
     <section className="rounded-2xl border border-line bg-surface p-4"><h2 className="font-semibold text-forest">Các mục trên thanh</h2><ol className="mt-3 space-y-2">{items.map((item, index) => <li key={item.key} className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">

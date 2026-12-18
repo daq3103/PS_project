@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api, ApiError } from "@/lib/api-client";
@@ -6,6 +7,13 @@ import { AdoptionForm } from "@/components/community/AdoptionForm";
 import { lifeLabels, postTypeLabels } from "@/components/community/labels";
 import { PhotoGallery } from "@/components/community/PhotoGallery";
 import { PetDetailsView } from "@/components/community/PetDetailsView";
+
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const origin = siteOrigin();
+  return origin ? { alternates: { canonical: `${origin}/tram-cuu-ho/${encodeURIComponent(slug)}` } } : {};
+}
 
 export const revalidate = 30;
 

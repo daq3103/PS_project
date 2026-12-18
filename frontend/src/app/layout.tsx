@@ -27,14 +27,14 @@ export const revalidate = 60;
 export function generateMetadata(): Metadata {
   return {
     title: {
-      default: `${BRAND.name} (Gấu Mèo Shop) — Phụ kiện thú cưng & Trạm cứu hộ`,
+      default: `${BRAND.name} — Phụ kiện thú cưng & Trạm cứu hộ`,
       template: `%s | ${BRAND.name}`,
     },
     applicationName: BRAND.name,
     description: BRAND.description,
     metadataBase: new URL(siteOrigin() || "http://localhost:3000"),
     openGraph: {
-      siteName: `${BRAND.name} — Gấu Mèo Shop`,
+      siteName: BRAND.name,
       locale: "vi_VN",
       type: "website",
       images: [{ url: DEFAULT_OG_IMAGE }],
@@ -44,8 +44,8 @@ export function generateMetadata(): Metadata {
       images: [DEFAULT_OG_IMAGE],
     },
     icons: {
-      icon: [{ url: "/brand/brand-mark.png", type: "image/png" }],
-      apple: [{ url: "/brand/brand-mark.png", type: "image/png" }],
+      icon: [{ url: "/brand/brand-mark.png?v=navy1", type: "image/png" }],
+      apple: [{ url: "/brand/brand-mark.png?v=navy1", type: "image/png" }],
     },
     robots: indexingEnabled() ? { index: true, follow: true } : { index: false, follow: false },
   };

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ProductCard } from "@/components/ProductCard";
 import { api, type CategoryDto, type ProductDto } from "@/lib/api-client";
 
-export function generateMetadata() { return pageMetadata("Shop thú cưng — Thức ăn và đồ dùng chó mèo", "Khám phá thức ăn, đồ dùng và phụ kiện dành cho chó mèo tại PetHome. Xem giá, lựa chọn sản phẩm và tình trạng hàng.", "/shop"); }
+export function generateMetadata() { return pageMetadata("Shop thú cưng — Thức ăn và đồ dùng chó mèo", "Khám phá thức ăn, đồ dùng và phụ kiện dành cho chó mèo tại Pet Home. Xem giá, lựa chọn sản phẩm và tình trạng hàng.", "/shop"); }
 
 export const revalidate = 60;
 

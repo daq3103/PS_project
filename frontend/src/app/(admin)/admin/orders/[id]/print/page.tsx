@@ -87,7 +87,7 @@ export default function AdminOrderPrintPage() {
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4 print:border-black">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                Phiếu đóng gói đơn hàng · PetHome
+                Phiếu đóng gói đơn hàng · Pet Home
               </p>
               <h1 className="mt-1 font-mono text-2xl font-bold text-ink">
                 Mã đơn: {order.order_code}

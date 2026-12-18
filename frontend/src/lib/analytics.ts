@@ -1,6 +1,7 @@
 export type TrafficReport = {
   enabled: boolean; days: number; section: string; timezone: string; retention_days: number;
   generated_at: string; online: number | null;
+  shop?: { views:number;adds:number;starts:number;orders:number;paid:number;amount:number;cancelled:number;pixel:boolean;ga4:boolean;capi:boolean } | null;
   summary: { views: number; visitors: number; sessions: number };
   daily: { day: string; views: number; visitors: number; sessions: number }[];
   dimensions: Record<"page" | "source" | "device" | "section", { label: string; count: number }[]>;

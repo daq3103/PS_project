@@ -85,7 +85,7 @@ async def save_event(session: AsyncSession, event: EventIn, page: str, section: 
     )
     stmt = insert(AnalyticsEvent).values(**values)
     # Retries never inflate pageviews. Web Vitals may report newer final values for the same document.
-    if event.kind == "page_view":
+    if event.kind in {"page_view","add_to_cart","begin_checkout"}:
         stmt = stmt.on_conflict_do_nothing()
     else:
         stmt = stmt.on_conflict_do_update(
@@ -174,7 +174,7 @@ async def traffic_report(session: AsyncSession, days: int, section: str) -> dict
         percentile_cont(0.75) WITHIN GROUP (ORDER BY value) AS p75,
         avg(value) AS average """
                     + base
-                    + " AND kind != 'page_view' GROUP BY kind"
+                    + " AND kind IN ('LCP','CLS','INP','TTFB') GROUP BY kind"
                 ),
                 params,
             )
@@ -182,7 +182,27 @@ async def traffic_report(session: AsyncSession, days: int, section: str) -> dict
         .mappings()
         .all()
     )
+    shop = None
+    if section in {"shop", "all"}:
+        from app.modules.analytics.marketing import providers
+        metrics = (await session.execute(text("""
+            SELECT count(*) FILTER (WHERE kind='page_view' AND page='/p/[product]') AS views,
+                   count(*) FILTER (WHERE kind='add_to_cart') AS adds,
+                   count(*) FILTER (WHERE kind='begin_checkout') AS starts
+            FROM analytics_events WHERE created_at >= :start AND section='shop'
+        """), {"start": start})).mappings().one()
+        sales = (await session.execute(text("""
+            SELECT count(*) FILTER (WHERE status NOT IN ('cancelled','returned')) AS orders,
+                   count(*) FILTER (WHERE status='cancelled') AS cancelled,
+                   count(*) FILTER (WHERE paid) AS paid,
+                   COALESCE(sum(total_amount) FILTER (WHERE paid),0)::bigint AS amount
+            FROM (SELECT status, total_amount, payment_status IN ('paid','overpaid')
+                AND status NOT IN ('cancelled','returned') AS paid
+                FROM orders WHERE created_at >= :start) AS sales
+        """), {"start": start})).mappings().one()
+        shop = {**metrics, **sales, **{key: bool(v) for key,v in providers().items()}}
     return {
+        "shop": shop,
         "summary": dict(summary),
         "daily": daily,
         "dimensions": dimensions,

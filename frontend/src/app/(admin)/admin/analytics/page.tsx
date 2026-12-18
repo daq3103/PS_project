@@ -1,4 +1,5 @@
 "use client";
+import {ShopMetrics} from "@/components/ShopMetrics";
 
 import { BRAND } from "@/lib/brand";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -58,6 +59,7 @@ export default function AnalyticsPage() {
     {tab === "traffic" ? <>
       <div className="flex flex-wrap gap-3"><label className="text-sm">Thời gian<select aria-label="Thời gian" value={days} onChange={e => setDays(Number(e.target.value))} className="ml-2 rounded-lg border border-line bg-surface p-2">{[1, 7, 30, 90].map(day => <option key={day} value={day}>{day === 1 ? "Hôm nay" : `${day} ngày`}</option>)}</select></label><label className="text-sm">Khu vực<select aria-label="Khu vực" value={section} onChange={e => setSection(e.target.value)} className="ml-2 rounded-lg border border-line bg-surface p-2"><option value="all">Toàn website</option><option value="platform">Trang chung</option><option value="shop">Shop</option><option value="rescue">Trạm cứu hộ</option><option value="account">Tài khoản chung</option></select></label></div>
       {!traffic ? <p className="py-10 text-center text-ink-muted">{trafficError ? "Chưa tải được dữ liệu truy cập." : "Đang lấy thống kê…"}</p> : <>
+        <ShopMetrics report={traffic} />
         {!traffic.enabled && <p className="rounded-lg bg-honey/10 p-3 text-sm">Thu thập thống kê đang tắt. Bên dưới là lịch sử đã lưu.</p>}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Stat label="Lượt xem trang" value={number(traffic.summary.views)} hint="Mỗi lần mở hoặc chuyển trang" /><Stat label="Khách truy cập ước tính" value={number(traffic.summary.visitors)} hint="Ước tính theo từng trình duyệt sử dụng" /><Stat label="Lần ghé thăm" value={number(traffic.summary.sessions)} hint="Tính lần mới sau 30 phút không hoạt động" /><Stat label="Đang hoạt động" value={number(traffic.online)} hint="Lần ghé thăm có hoạt động trong 5 phút qua" /></div>
         <Panel title="Xu hướng truy cập"><Trend data={traffic.daily} /><details className="mt-4 text-sm"><summary className="cursor-pointer text-forest">Xem số liệu từng ngày</summary><div className="mt-3 max-h-72 overflow-auto"><table className="w-full text-left text-sm"><thead><tr><th className="p-2">Ngày</th><th>Lượt xem</th><th>Khách</th><th>Lần ghé thăm</th></tr></thead><tbody>{traffic.daily.map(day => <tr key={day.day} className="border-t border-line"><td className="p-2">{day.day}</td><td>{number(day.views)}</td><td>{number(day.visitors)}</td><td>{number(day.sessions)}</td></tr>)}</tbody></table></div></details></Panel>

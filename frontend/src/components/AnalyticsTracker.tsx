@@ -1,5 +1,7 @@
 "use client";
 
+import { MarketingConsent } from "./MarketingConsent";
+import {flushActions,type Providers} from "@/lib/marketing";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { onCLS, onINP, onLCP, onTTFB } from "web-vitals";
@@ -63,10 +65,11 @@ export function AnalyticsTracker() {
   const pathname = usePathname();
   const lastPage = useRef("");
   const current = useRef<{ path: string; id: string } | null>(null);
+  const [providers,setProviders]=useState<Providers>();
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     if (optedOut()) return;
-    void fetch("/api/proxy/api/v1/analytics/config", { cache: "no-store" }).then(res => res.ok ? res.json() : { enabled: false }).then(config => setEnabled(config.enabled === true)).catch(() => {});
+    void fetch("/api/proxy/api/v1/analytics/config", { cache: "no-store" }).then(res => res.ok ? res.json() : { enabled: false }).then(config => {setEnabled(config.enabled === true);setProviders(config.providers);}).catch(() => {});
   }, []);
   useEffect(() => {
     if (!enabled || optedOut() || pathname.startsWith("/admin") || lastPage.current === pathname) return;
@@ -97,5 +100,14 @@ export function AnalyticsTracker() {
       for (const name of ["pointerdown", "keydown", "scroll"]) window.removeEventListener(name, onActivity);
     };
   }, [enabled]);
-  return null;
+  useEffect(()=>{
+    if(!enabled)return;
+    const track=()=>flushActions(name=>{
+      if(!optedOut())send(location.pathname,uuid(),name);
+    });
+    track();
+    window.addEventListener("ph:commerce",track);
+    return ()=>window.removeEventListener("ph:commerce",track);
+  },[enabled]);
+  return providers?<MarketingConsent providers={providers}/>:null;
 }

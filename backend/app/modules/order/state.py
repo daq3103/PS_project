@@ -37,6 +37,10 @@ async def transition_order(
     if not order:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Đơn hàng không tồn tại")
 
+    if to_status == "confirmed" and order.payment_method != "cod":
+        from app.modules.analytics.marketing import release_purchase
+        await release_purchase(session, order)
+
     session.add(
         OrderStatusHistory(
             order_id=order_id,

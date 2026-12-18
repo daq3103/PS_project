@@ -31,7 +31,9 @@ async def dispatch_commerce_jobs(ctx: dict):
         send_order_confirmation_email,
     )
 
+    from app.modules.analytics.marketing import meta_purchase
     handlers = {
+        "meta_purchase": meta_purchase,
         "create_vietqr_payment": create_vietqr_payment_job,
         "send_order_confirmation_email": send_order_confirmation_email,
         "notify_shop_order": notify_shop_order,
@@ -96,6 +98,8 @@ async def dispatch_commerce_jobs(ctx: dict):
                     completed_at=datetime.now(UTC),
                     result={"status": result.get("status")},
                 )
+            if task == "meta_purchase" and values["status"] in {"completed", "failed"}:
+                values["payload"] = {"order_id":payload["order_id"]}
             await db.execute(
                 update(CommerceJob)
                 .where(CommerceJob.id == job_id, CommerceJob.lease_token == token)

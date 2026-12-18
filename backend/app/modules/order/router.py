@@ -107,6 +107,9 @@ async def checkout_endpoint(
         guest_token=auth.guest_token,
         body=body,
     )
+    if jobs:
+        from app.modules.analytics.marketing import queue_purchase
+        await queue_purchase(session, request, order_out)
 
     await session.commit()
 

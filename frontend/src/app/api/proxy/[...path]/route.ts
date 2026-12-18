@@ -24,7 +24,7 @@ async function forward(req: NextRequest, pathParts: string[]) {
   if (cookieHeader) headers.set("cookie", cookieHeader);
   const idempotency = req.headers.get("idempotency-key");
   if (idempotency) headers.set("idempotency-key", idempotency);
-  for (const name of ["dnt", "sec-gpc"]) {
+  for (const name of ["dnt", "sec-gpc", "user-agent", "x-pethome-marketing"]) {
     const value = req.headers.get(name);
     if (value) headers.set(name, value);
   }

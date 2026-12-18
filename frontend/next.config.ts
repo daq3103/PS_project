@@ -41,12 +41,12 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value:
               "default-src 'self'; " +
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com; " +
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com https://accounts.google.com https://www.googletagmanager.com https://connect.facebook.net; " +
               "style-src 'self' 'unsafe-inline' https://accounts.google.com; " +
               `img-src 'self' data: https: ${mediaOrigin}; ` +
               `media-src 'self' ${mediaOrigin}; ` +
               "font-src 'self'; " +
-              `connect-src 'self' https://challenges.cloudflare.com https://accounts.google.com ${r2UploadOrigin}; ` +
+              `connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com https://connect.facebook.net https://challenges.cloudflare.com https://accounts.google.com ${r2UploadOrigin}; ` +
               "frame-src https://challenges.cloudflare.com https://accounts.google.com; " +
               "frame-ancestors 'none'; " +
               "upgrade-insecure-requests",

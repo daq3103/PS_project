@@ -1,4 +1,5 @@
 "use client";
+import {measure,onOrder,checkoutHeaders} from "@/lib/marketing";
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -261,6 +262,17 @@ function CheckoutForm({ query }: { query: string }) {
     );
   }, [direct, selection, qty, cartSummaryItems]);
 
+  const started=useRef(false);
+  useEffect(()=>{
+    if(result){onOrder(result);return;}
+    if(started.current||resumeId)return;
+    const items=direct?(selection&&variantId?[{item_id:variantId,price:selection.price,quantity:qty}]:[]):
+      cartSummaryItems.map(i=>({item_id:i.variant_id,price:i.unit_price??0,quantity:i.qty}));
+    if(!items.length)return;
+    started.current=true;
+    measure("begin_checkout",items);
+  },[result,resumeId,direct,selection,variantId,qty,cartSummaryItems]);
+
   // Background live pricing preview whenever region, promo, or items are ready
   const shippingFieldsJson = JSON.stringify(region.shippingFields);
   useEffect(() => {
@@ -464,7 +476,7 @@ function CheckoutForm({ query }: { query: string }) {
       const freshQuote = await api.quoteCheckout(body);
       setQuote(freshQuote);
       sessionStorage.setItem(storageKey, idempotencyKey);
-      const out = await api.checkout({ ...body, quote_id: freshQuote.quote_id });
+      const out = await api.checkout({ ...body, quote_id: freshQuote.quote_id },checkoutHeaders());
       sessionStorage.removeItem(storageKey);
       if (direct && variantId) saveBuyNowPrintData(variantId, null);
       sessionStorage.setItem("pethome_latest_order_id", out.id);

@@ -11,7 +11,7 @@ from app.core.database import Base
 class AnalyticsEvent(Base):
     __tablename__ = "analytics_events"
     __table_args__ = (
-        CheckConstraint("kind IN ('page_view','LCP','INP','CLS','TTFB')"),
+        CheckConstraint("kind IN ('page_view','add_to_cart','begin_checkout','LCP','INP','CLS','TTFB')"),
         CheckConstraint("value >= 0"),
         Index("ix_analytics_created_kind", "created_at", "kind"),
     )

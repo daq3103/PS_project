@@ -613,8 +613,9 @@ export const api = {
   removeCartItem: (itemId: string) =>
     apiFetch<CartDto>(`/api/v1/cart/items/${itemId}`, { method: "DELETE" }),
 
-  checkout: (body: CheckoutRequest) =>
+  checkout: (body: CheckoutRequest, headers?:Record<string,string>) =>
     apiFetch<CheckoutResponse>("/api/v1/checkout", {
+      headers,
       method: "POST",
       body: JSON.stringify(body),
       cache: "no-store",

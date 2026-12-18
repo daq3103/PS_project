@@ -1,4 +1,5 @@
 "use client";
+import {measure} from "@/lib/marketing";
 
 import { useEffect, useState } from "react";
 import { notify } from "@/lib/notifications";
@@ -20,12 +21,14 @@ export type PurchaseController = {
 export function useProductPurchase({
   variantId,
   availableQty,
+  price,
   unit: _unit,
   productSlug,
   resolvePrintPayload,
 }: {
   variantId: string;
   availableQty: number;
+  price?: number;
   unit?: string;
   productSlug?: string;
   /** Returns validated print payload or `{ ok: false }` after showing inline error + scrolling/focusing. */
@@ -75,6 +78,7 @@ export function useProductPurchase({
         return;
       }
       await api.addToCart(variantId, chosen, printData);
+      if(price!=null)measure("add_to_cart",[{item_id:variantId,quantity:chosen,price}]);
       setState("done");
       setMsg(`Đã thêm ${chosen} sản phẩm vào giỏ`);
     } catch (e) {

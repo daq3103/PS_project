@@ -1,4 +1,5 @@
 "use client";
+import {measure} from "@/lib/marketing";
 
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -146,6 +147,13 @@ export function VariantStockBox({
 
   const activeRows = rows.filter((r) => r.is_active);
   const current = activeRows.find((r) => r.variant_id === selected) ?? activeRows[0];
+  const viewed=useRef("");
+  useEffect(()=>{
+    if(current && viewed.current!==productId){
+      viewed.current=productId;
+      measure("view_item",[{item_id:current.variant_id,price:current.price,quantity:1}]);
+    }
+  },[current,productId]);
   const sale = current ? saleInfo(current.price, current.compare_at_price) : null;
 
   useEffect(() => {
@@ -254,6 +262,7 @@ export function VariantStockBox({
   }
 
   const purchase = useProductPurchase({
+    price: current?.price,
     variantId: current?.variant_id ?? "",
     availableQty: current?.cached_available_qty ?? 0,
     unit: isCombo ? "combo" : current?.unit || "cái",

@@ -11,6 +11,7 @@ from app.core.deps import require_platform_manager
 from app.core.rate_limit import client_ip, enforce_rate_limit
 from app.core.redis import redis_cache
 from app.modules.analytics import service, system
+from app.modules.analytics.marketing import providers
 from app.modules.analytics.schemas import EventIn
 
 router = APIRouter(prefix="/api/v1/analytics", tags=["analytics"])
@@ -24,7 +25,7 @@ admin_router = APIRouter(
 @router.get("/config")
 async def config(response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return {"enabled": get_settings().analytics_enabled}
+    return {"enabled": get_settings().analytics_enabled, "providers": providers()}
 
 
 @router.post("/events", status_code=204)
